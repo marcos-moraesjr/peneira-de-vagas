@@ -82,6 +82,7 @@ class Navegador:
     chrome_paths: list[str]
     abas_paralelas: bool
     espera_verificacao_s: int
+    espera_interrupcao_s: int
     max_tentativas_abertura: int
     max_tentativas_painel: int
     intervalo_tentativa_painel_s: float
@@ -209,6 +210,7 @@ def validate(settings: Settings) -> None:
         "gupy.page_size": settings.gupy.page_size,
         "max_tentativas_abertura": settings.navegador.max_tentativas_abertura,
         "max_tentativas_painel": settings.navegador.max_tentativas_painel,
+        "espera_interrupcao_s": settings.navegador.espera_interrupcao_s,
         "max_falhas_termo_seguidas": settings.navegador.max_falhas_termo_seguidas,
         "max_falhas_detalhe_seguidas": settings.navegador.max_falhas_detalhe_seguidas,
         "atualizacao.timeout_s": settings.atualizacao.timeout_s,

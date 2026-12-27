@@ -175,6 +175,9 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.12.0 | 2026-12-02 | Com `[busca] ordenar_por_data` (padrão `true`), a busca envia `sortBy=DD`: mais recentes primeiro, para o corte de páginas não perder vagas novas. Antes: relevância (padrão do site). Sem localidade escolhida, envia `location=[busca] localidade_padrao_linkedin` (padrão `Brasil`); antes, sem `location`, o LinkedIn usava a cidade do perfil/IP. Envia também `geoId=[busca] geoid_padrao_linkedin` (padrão `106057199`, Brasil), único parâmetro de local preservado no redirecionamento para `/jobs/search-results/`. Com estado escolhido, envia o `geoId` de `[busca.geoid_linkedin_por_estado]` |
 | 1.12.1 | 2026-12-02 | Depois que uma vaga cai na reserva (abre a URL e sai da lista), as seguintes do lote vão direto à URL, sem esgotar as tentativas do painel; **não verificado** |
 | 1.12.2 | 2026-12-27 | Só lê a descrição depois que o painel é o da vaga clicada (`JobDetails*_<id>` ou `JobMatchRef_<id>`); antes podia gravar a descrição da vaga anterior. Painel que não muda conta como painel que não abriu. Observado no DOM real |
+| 1.12.3 | 2026-12-27 | Erro do Playwright na leitura vira erro da fonte: a descrição ilegível pula só a vaga (antes: a fonte inteira caía em `erro_interno`); aba ou Chrome fechado é `cdp_indisponivel` e encerra a fonte na hora. Mesma extração |
+| 1.13.0 | 2026-12-27 | Interromper: o pedido é checado entre termos, páginas e vagas e encerra a pausa humana; a fonte falha como `interrompida`, retomável. Mesma extração |
+| 1.14.0 | 2026-12-27 | Termo pulado por erro transitório fica pendente e é refeito na retomada. Mesma extração |
 
 ### Indeed
 
@@ -193,6 +196,9 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.12.0 | 2026-10-19 | Retomada de onde parou (igual ao LinkedIn 1.10.0); sem mudança de seletores |
 | 1.13.0 | 2026-12-02 | Com `[busca] ordenar_por_data` (padrão `true`), a busca envia `sort=date`: mais recentes primeiro. Antes: relevância (padrão do site) |
 | 1.13.1 | 2026-12-09 | Descrição do painel sem o `<style>` embutido (~2,2 mil caracteres, 44% do `trecho_max_chars`); com janela ≤ ~700 px o clique leva a `/viewjob` e a lista some: o navegador volta (`go_back`) e reabre o painel. Observado no DOM real: listagem e painel em janela larga seguem como documentado |
+| 1.13.2 | 2026-12-27 | Erro do Playwright na leitura vira erro da fonte: a descrição ilegível pula só a vaga (antes: a fonte inteira caía em `erro_interno`); aba ou Chrome fechado é `cdp_indisponivel` e encerra a fonte na hora. Mesma extração |
+| 1.14.0 | 2026-12-27 | Interromper: o pedido é checado entre termos, páginas e vagas e encerra a pausa humana; a fonte falha como `interrompida`, retomável. Mesma extração |
+| 1.15.0 | 2026-12-27 | Termo pulado por erro transitório fica pendente e é refeito na retomada. Mesma extração |
 
 ### Gupy
 
@@ -207,6 +213,8 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.6.0 | 2026-10-15 | Aplica `[busca] janela_dias` a `publishedDate` antes da deduplicação; vaga sem `publishedDate` permanece, para não gerar falso negativo |
 | 1.6.1 | 2026-10-15 | Referência da documentação migrada para este arquivo; sem mudança de comportamento |
 | 1.7.0 | 2026-10-19 | Entrega as vagas página a página (`search_and_enrich`) e retoma de `inicio` (termo, página), avisando `on_page`; mesmos parâmetros e endpoint |
+| 1.8.0 | 2026-12-27 | Interromper: o pedido é checado entre termos, páginas e vagas; a fonte falha como `interrompida`, retomável. Mesma leitura da API |
+| 1.9.0 | 2026-12-27 | Contrato comum de retomada recebe `pulados`, sem uso: a Gupy não pula termo. Mesma leitura da API |
 
 A fonte **Google** (0.1.0–0.3.0, seletores nunca observados) foi removida em 15/10/2026 a pedido do usuário:
 código, `[google]` da config, amostras e testes apagados; execuções antigas com `fonte = google` seguem no banco.

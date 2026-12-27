@@ -103,9 +103,19 @@ describe("BuscaPage", () => {
     expect(within(progress).getByText(/aguardando/i)).toHaveClass("text-atencao-fg");
   });
 
+  it("Interromper pede a parada da execução em andamento", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup({
+      runs: [makeRun(5, "executando", [makeSource("linkedin", { status: "buscando" })])],
+      extra: { "POST /api/runs/5/cancel": { status: 202, json: null } },
+    });
+    await user.click(await screen.findByRole("button", { name: "Interromper" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/runs/5/cancel")).toBe(true));
+  });
+
   it("sem execução em andamento não há botão Interromper", async () => {
-    setup({ runs: [makeRun(5, "executando", [makeSource("linkedin", { status: "buscando" })])] });
-    await screen.findByRole("button", { name: "Buscando…" });
+    setup({ runs: [makeRun(5, "concluida", [makeSource("linkedin")])] });
+    await screen.findByText(/última busca/i);
     expect(screen.queryByRole("button", { name: /interromp/i })).not.toBeInTheDocument();
   });
 

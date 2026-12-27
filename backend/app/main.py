@@ -17,10 +17,12 @@ from .routes import config as config_routes
 from .routes import atualizacao, browser, conjuntos, estatisticas, health, jobs, keywords, logs, runs, scanners, verificacao
 from .services import atualizacao as atualizacao_service
 from .services import chrome
+from .services.ocupacao import Ocupacao
 from .services.run_service import spawn_thread
 from .services.logs import ARQUIVO_LOG
 from .services.scanners import Manifest, load_manifest
 from .sources.registry import build_sources
+from .sources.parada import Parada
 from .sources.verification import VerificationGate
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config.toml"
@@ -97,7 +99,8 @@ def create_app(
     app.state.settings = settings
     app.state.sources_factory = sources_factory or (lambda: build_sources(app.state.settings, app.state.gate))
     app.state.spawn = spawn or spawn_thread
-    app.state.gate = VerificationGate()
+    app.state.gate = VerificationGate(Parada(lambda: app.state.settings.navegador.espera_interrupcao_s))
+    app.state.ocupacao = Ocupacao()
     app.state.now = now or utc_now
     app.state.config_path = config_path or DEFAULT_CONFIG
     app.state.defaults_path = defaults_path or DEFAULT_VALUES

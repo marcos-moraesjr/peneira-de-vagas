@@ -3,28 +3,26 @@ detecção de bloqueio e leitura da lista. Nada aqui tenta contornar bloqueio: a
 """
 import logging
 import json
-import random
 import time
 from collections.abc import Callable
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Protocol
 
-from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import TimeoutError as PlaywrightTimeout
-from playwright.sync_api import sync_playwright
 
 from ..config import Settings
-from .errors import SourceBlocked, SourceLayoutChanged, SourceRateLimited, SourceUnavailable
-from .navigation import DETAIL_PAGE_PATH, RATE_LIMIT_STATUSES, VISIBLE_TEXT_JS, NavigationResponse
+from .errors import (
+    BrowserClosed, PageReadError, SourceBlocked, SourceLayoutChanged, SourceRateLimited, SourceUnavailable,
+)
+from .parada import Parada
 from .relative_date import find_published_line
 from .types import Job
 from .verification import VerificationGate
+from .navigator import Navigator
+
 
 log = logging.getLogger(__name__)
-
-SNAPSHOT_TEXT_CHARS = 3000
 
 
 class Site(Protocol):
@@ -46,164 +44,12 @@ class Site(Protocol):
     def to_job(self, raw: dict) -> Job | None: ...
 
 
-class Navigator(Protocol):
-    def open(self, url: str) -> None: ...
-
-    def snapshot(self) -> tuple[str, str, str]: ...
-
-    def extract(self, js: str) -> list[dict]: ...
-
-    def extract_progressive(self, js: str, card_selector: str, pause: Callable[[], None]) -> list[dict]: ...
-
-    def first_text(self, selectors: list[str]) -> str: ...
-
-    def expand_detail(self, js: str) -> bool: ...
-
-    def open_detail(self, js: str) -> bool: ...
-
-    def wait_detail(self, js: str) -> bool: ...
-
-
-class PlaywrightNavigator:
-    def __init__(self, page, timeout_ms: int, max_tentativas_abertura: int = 1):
-        self._page = page
-        self._timeout_ms = timeout_ms
-        self._max_tentativas_abertura = max_tentativas_abertura
-
-    def open(self, url: str) -> None:
-        for attempt in range(self._max_tentativas_abertura):
-            response = NavigationResponse(self._page, url)
-            try:
-                self._page.goto(url, wait_until="domcontentloaded", timeout=self._timeout_ms)
-                return
-            except PlaywrightTimeout as error:
-                raise SourceUnavailable(
-                    f"Tempo esgotado ao abrir {url} após {attempt + 1} tentativa(s)"
-                    f" de {self._max_tentativas_abertura}",
-                    motivo="http_erro",
-                ) from error
-            except PlaywrightError as error:
-                detail = f"HTTP {response.status}: " if response.status else ""
-                if "ERR_ABORTED" not in str(error).upper() or attempt + 1 == self._max_tentativas_abertura:
-                    failure = SourceRateLimited if response.status in RATE_LIMIT_STATUSES else SourceUnavailable
-                    raise failure(
-                        f"Falha ao abrir {url} após {attempt + 1} tentativa(s)"
-                        f" de {self._max_tentativas_abertura}: {detail}{error}",
-                        motivo="http_erro",
-                    ) from error
-                log.warning(
-                    "Abertura abortada em %s; nova tentativa %d/%d",
-                    url, attempt + 2, self._max_tentativas_abertura,
-                )
-            finally:
-                response.close()
-
-    def snapshot(self) -> tuple[str, str, str]:
-        try:
-            text = self._page.inner_text("body", timeout=self._timeout_ms)
-        except PlaywrightError:
-            text = ""
-        return self._page.url, self._page.title(), text[:SNAPSHOT_TEXT_CHARS]
-
-    def extract(self, js: str) -> list[dict]:
-        return self._page.evaluate(js)
-
-    def extract_progressive(self, js: str, card_selector: str, pause: Callable[[], None]) -> list[dict]:
-        """Rola até cada card e lê o que já renderizou, sem depender de o card continuar renderizado depois.
-
-        Um card só substitui o já lido se tiver título (o card ainda vazio tem o ID mas nada mais).
-        """
-        merged: dict[str, dict] = {}
-        cards = self._page.locator(card_selector)
-
-        def merge(raws: list[dict]) -> None:
-            for raw in raws:
-                if raw.get("id") and (raw["id"] not in merged or raw.get("title")):
-                    merged[raw["id"]] = raw
-
-        # Muitos cards do LinkedIn já vêm completos no primeiro DOM. Evita
-        # rolagem e pausa nesses cards, mantendo a rolagem dos lazy cards.
-        merge(self._page.evaluate(js))
-        for index in range(cards.count()):
-            card = cards.nth(index)
-            card_id = card.get_attribute("data-occludable-job-id") or (card.get_attribute("componentkey") or "").rsplit("-", 1)[-1]
-            if card_id and merged.get(card_id, {}).get("title"):
-                continue
-            card.scroll_into_view_if_needed(timeout=self._timeout_ms)
-            pause()
-            merge(self._page.evaluate(js))
-        return list(merged.values())
-
-    def first_text(self, selectors: list[str]) -> str:
-        for selector in selectors:
-            locator = self._page.locator(selector).first
-            if locator.count():
-                # o painel do Indeed embute um <style> na descrição; sem removê-lo o CSS consome o limite de caracteres
-                return locator.evaluate(VISIBLE_TEXT_JS, timeout=self._timeout_ms) or ""
-        return ""
-
-    def expand_detail(self, js: str) -> bool:
-        expanded = bool(self._page.evaluate(js))
-        if expanded:
-            self._page.wait_for_timeout(100)
-        return expanded
-
-    def wait_detail(self, js: str) -> bool:
-        """Espera o painel passar a ser o da vaga clicada; False se não passar dentro do tempo limite."""
-        try:
-            self._page.wait_for_function(js, timeout=self._timeout_ms)
-        except PlaywrightTimeout:
-            return False
-        return True
-
-    def open_detail(self, js: str) -> bool:
-        opened = bool(self._page.evaluate(js))
-        if not opened and DETAIL_PAGE_PATH in self._page.url:
-            # janela estreita: o clique levou a aba à página da vaga e a lista sumiu; volta a ela e tenta de novo
-            self._page.go_back(wait_until="domcontentloaded", timeout=self._timeout_ms)
-            opened = bool(self._page.evaluate(js))
-        if opened:
-            self._page.wait_for_timeout(250)
-        return opened
-
-
-def make_pause(minimum_s: float, maximum_s: float) -> Callable[[], None]:
-    """Pausa aleatória (ritmo humano) entre minimum_s e maximum_s, vindos da config."""
-    return lambda: time.sleep(random.uniform(minimum_s, maximum_s))
-
-
-def playwright_session(settings: Settings) -> AbstractContextManager[Navigator]:
-    """Conecta ao Chrome dedicado já aberto pelo usuário e usa uma aba por vez; nunca fecha o Chrome.
-
-    A aba é fechada ao terminar, exceto em bloqueio (`SourceBlocked`): fica aberta para o usuário concluir a
-    verificação à mão; a próxima execução abre uma aba nova."""
-
-    @contextmanager
-    def session():
-        timeout_ms = settings.navegador.timeout_s * 1000
-        playwright = sync_playwright().start()
-        try:
-            try:
-                browser = playwright.chromium.connect_over_cdp(settings.navegador.cdp_url, timeout=timeout_ms)
-            except Exception as error:  # noqa: BLE001 - qualquer falha de conexão é "Chrome indisponível"
-                raise SourceUnavailable(
-                    f"Chrome dedicado não encontrado em {settings.navegador.cdp_url}", motivo="cdp_indisponivel"
-                ) from error
-            context = browser.contexts[0] if browser.contexts else browser.new_context()
-            page = context.new_page()
-            keep_open = False
-            try:
-                yield PlaywrightNavigator(page, timeout_ms, settings.navegador.max_tentativas_abertura)
-            except SourceBlocked:
-                keep_open = True  # o usuário resolve a verificação à mão nesta aba
-                raise
-            finally:
-                if not keep_open:
-                    page.close()
-        finally:
-            playwright.stop()
-
-    return session()
+def _termos_a_buscar(total: int, inicio: tuple[int, int], pulados: dict[int, int]) -> list[tuple[int, int, bool]]:
+    """`(índice, primeira página, é refeito)`: os pulados antes da posição e depois os termos a partir dela."""
+    first_term, first_page = inicio
+    refazer = [(index, pulados[index], True) for index in sorted(pulados) if index < min(first_term, total)]
+    seguir = [(index, first_page if index == first_term else 0, False) for index in range(first_term, total)]
+    return refazer + seguir
 
 
 class BrowserSource:
@@ -218,7 +64,9 @@ class BrowserSource:
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
         detail_pause: Callable[[], None] | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        parada: Parada | None = None,
     ):
+        self._parada = parada or Parada()
         self._sleep = sleep
         self._site = site
         self._settings = settings
@@ -243,6 +91,7 @@ class BrowserSource:
         on_job: Callable[[Job], None] | None = None,
         inicio: tuple[int, int] = (0, 0),
         on_page: Callable[[int, int], None] | None = None,
+        pulados: dict[int, int] | None = None,
     ) -> list[Job]:
         """Busca por páginas e abre os detalhes elegíveis antes da próxima página.
 
@@ -251,6 +100,7 @@ class BrowserSource:
 
         Retomada: `inicio` = (índice do termo, página) a abrir primeiro, sem reabrir o que já foi lido;
         `on_page(termo, pagina)` recebe a **próxima** posição depois de cada página concluída (detalhes inclusos).
+        `pulados` (índice do termo → página) entra com o que refazer antes de seguir e é atualizado aqui.
         """
         found: dict[str, Job] = {}
         enriched = []
@@ -261,7 +111,7 @@ class BrowserSource:
                 on_job(job)
 
         with self._session() as navigator:
-            self._search_terms(navigator, termos, found, select_jobs, deliver, inicio, on_page)
+            self._search_terms(navigator, termos, found, select_jobs, deliver, inicio, on_page, pulados)
         self._warn_missing_publication(enriched)
         return list(found.values())
 
@@ -299,12 +149,14 @@ class BrowserSource:
         """Abre uma sequência de detalhes usando a aba já conectada."""
         enriched = []
         failures = 0
-        last_error: SourceLayoutChanged | None = None
+        last_error: SourceLayoutChanged | PageReadError | None = None
         left_list = False
         for job in jobs:
+            self._parada.checar()
             try:
                 left_list = self._open_job_detail(navigator, job, left_list)
-            except SourceLayoutChanged as error:
+                detailed = self._read_detail(navigator, job, max_chars)
+            except (SourceLayoutChanged, PageReadError) as error:
                 # uma vaga isolada (removida, isca, painel lento) não derruba a fonte: pula e segue; sem gravar,
                 # a próxima execução tenta de novo. Falhas seguidas indicam seletor alterado de fato.
                 failures += 1
@@ -314,17 +166,20 @@ class BrowserSource:
                 log.warning("Fonte %s: vaga %s pulada (%s)", self.name, job.id, error.detalhe)
                 continue
             failures = 0
-            expand_detail = getattr(self._site, "expand_detail_js", None)
-            if expand_detail:
-                navigator.expand_detail(expand_detail)
-            text = " ".join(navigator.first_text(self._site.detail_selectors).split())[:max_chars]
-            detailed = self._with_detail(navigator, job, text)
             enriched.append(detailed)
             if on_job:
                 on_job(detailed)
         if last_error and not enriched:
             raise last_error
         return enriched
+
+    def _read_detail(self, navigator: Navigator, job: Job, max_chars: int) -> Job:
+        """Lê a descrição (expandida, se o site pedir) da vaga já aberta."""
+        expand_detail = getattr(self._site, "expand_detail_js", None)
+        if expand_detail:
+            navigator.expand_detail(expand_detail)
+        text = " ".join(navigator.first_text(self._site.detail_selectors).split())[:max_chars]
+        return self._with_detail(navigator, job, text)
 
     def _open_job_detail(self, navigator: Navigator, job: Job, left_list: bool = False) -> bool:
         """Abre o painel da lista ou, se a fonte permite, a URL; True = a aba saiu da lista (próximas vão ao link)."""
@@ -381,31 +236,41 @@ class BrowserSource:
         on_job: Callable[[Job], None] | None = None,
         inicio: tuple[int, int] = (0, 0),
         on_page: Callable[[int, int], None] | None = None,
+        pulados: dict[int, int] | None = None,
     ) -> None:
-        """Um termo que falha por erro transitório (timeout, 5xx, abertura abortada) é pulado e a busca segue com o
-        próximo; `max_falhas_termo_seguidas` falhas seguidas indicam problema da fonte e a encerram. Limitação de taxa
-        (`SourceRateLimited`), bloqueio e seletor alterado nunca são pulados: encerram a fonte na hora."""
+        """Um termo que falha por erro transitório (timeout, 5xx, abertura abortada) é pulado, fica em `pulados` e a
+        busca segue com o próximo; `max_falhas_termo_seguidas` falhas seguidas indicam problema da fonte e a encerram.
+        Limitação de taxa (`SourceRateLimited`), bloqueio e seletor alterado nunca são pulados: encerram a fonte."""
         failures = 0
         last_error: SourceUnavailable | None = None
-        first_term, first_page = inicio
-        for index, termo in enumerate(termos):
-            if index < first_term:
-                continue
-            page_hook = (lambda page, i=index: on_page(i, page)) if on_page else None
+        pulados = {} if pulados is None else pulados
+        for index, first_page, refeito in _termos_a_buscar(len(termos), inicio, pulados):
+            self._parada.checar()
+            reached = [first_page]
+
+            def page_hook(page: int, index=index, refeito=refeito, reached=reached) -> None:
+                reached[0] = page
+                if refeito:  # refazer um pulado não move a posição da fonte
+                    pulados[index] = page
+                elif on_page:
+                    on_page(index, page)
+
             try:
-                self._search_term(navigator, termo, found, select_jobs, on_job, first_page if index == first_term else 0, page_hook)
-            except SourceRateLimited:
+                self._search_term(navigator, termos[index], found, select_jobs, on_job, first_page, page_hook)
+            except (SourceRateLimited, BrowserClosed):
                 raise
             except SourceUnavailable as error:
                 failures += 1
                 last_error = error
                 if failures >= self._settings.navegador.max_falhas_termo_seguidas:
                     raise
-                log.warning("Fonte %s: termo %r pulado (%s); seguindo com o próximo", self.name, termo, error.detalhe)
+                log.warning("Fonte %s: termo %r pulado (%s); seguindo com o próximo", self.name, termos[index], error.detalhe)
+                pulados[index] = reached[0]
                 self._pause()
             else:
                 failures = 0
-            if on_page:
+                pulados.pop(index, None)
+            if on_page and not refeito:
                 on_page(index + 1, 0)
         if last_error and not found:
             raise last_error
@@ -426,6 +291,7 @@ class BrowserSource:
         seen: set[str] = set()
         max_pages = self._settings.limites.max_paginas_por_termo
         for page_number in range(first_page, max_pages):
+            self._parada.checar()
             start = page_number * self._site.page_size
             self._open_checked(navigator, self._site.search_url(termo, start), "busca")
             raws = self._read_cards(navigator)
@@ -470,7 +336,9 @@ class BrowserSource:
                 return
             except SourceBlocked:
                 if self._gate is None or not self._gate.wait(self.name, self._settings.navegador.espera_verificacao_s):
+                    self._parada.checar()  # o pedido de interrupção também libera a espera
                     raise
+            self._parada.checar()
             self._reopen_after_verification(navigator, url)
             self._pause()
 
@@ -478,7 +346,7 @@ class BrowserSource:
         """Ao concluir a verificação o site ainda redireciona e o `goto` pode ser abortado: uma nova tentativa, após a pausa."""
         try:
             navigator.open(url)
-        except SourceRateLimited:
+        except (SourceRateLimited, BrowserClosed):
             raise
         except SourceUnavailable:
             self._pause()

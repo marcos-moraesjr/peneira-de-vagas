@@ -175,7 +175,7 @@ class FonteQueFalhaUmaVez:
         self.falhou = False
         self.inicios = []
 
-    def search_and_enrich(self, termos, select_jobs, on_job=None, inicio=(0, 0), on_page=None):
+    def search_and_enrich(self, termos, select_jobs, on_job=None, inicio=(0, 0), on_page=None, pulados=None):
         self.inicios.append(inicio)
         if not self.falhou:
             self.falhou = True

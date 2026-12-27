@@ -1,14 +1,15 @@
 import { useState } from "react";
 import type { Run } from "../../api/types";
-import { describeFailure, sourceLabel } from "../../lib/failures";
+import { describeFailure, PRECISAM_DO_NAVEGADOR, sourceLabel } from "../../lib/failures";
 import { buttonSecondary, card } from "../../components/ui";
 
 /** Falha de fonte nunca vira lista vazia: aparece aqui com a causa e permite retomá-la. */
-export function FailureBanner({ run, onResume, resuming }: { run: Run | undefined; onResume: (runId: number) => void; resuming: boolean }) {
+export function FailureBanner({ run, onResume, resuming, navegadorAberto }: { run: Run | undefined; onResume: (runId: number) => void; resuming: boolean; navegadorAberto?: boolean }) {
   const failures = run?.fontes.filter((source) => source.status === "falha") ?? [];
   const [selectedFonte, setSelectedFonte] = useState<string | null>(null);
   if (failures.length === 0) return null;
   const running = run?.status === "executando";
+  const semNavegador = navegadorAberto === false && failures.some((source) => PRECISAM_DO_NAVEGADOR.includes(source.fonte));
   const selected = failures.find((source) => source.fonte === selectedFonte);
   const selectedDescription = selected ? describeFailure(selected.fonte, selected.motivo ?? "erro_interno") : null;
   return (
@@ -30,7 +31,7 @@ export function FailureBanner({ run, onResume, resuming }: { run: Run | undefine
           })}
         </div>
         {!running && run && (
-          <button type="button" className={buttonSecondary} disabled={resuming} onClick={() => onResume(run.id)}>
+          <button type="button" className={buttonSecondary} disabled={resuming || semNavegador} title={semNavegador ? "Abra o Chrome dedicado para retomar" : undefined} onClick={() => onResume(run.id)}>
             Retomar de onde parou
           </button>
         )}

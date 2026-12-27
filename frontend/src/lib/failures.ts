@@ -3,6 +3,9 @@ const LABELS: Record<string, string> = { linkedin: "LinkedIn", indeed: "Indeed",
 /** Plataformas de busca, na ordem em que aparecem na tela. */
 export const SOURCES = ["linkedin", "indeed", "gupy"];
 
+/** Plataformas que só buscam com o Chrome dedicado aberto (a Gupy usa a API e não precisa). */
+export const PRECISAM_DO_NAVEGADOR = ["linkedin", "indeed"];
+
 export function sourceLabel(fonte: string): string {
   return LABELS[fonte] ?? fonte;
 }
@@ -29,16 +32,16 @@ const TEXTS: Record<string, { message: string; action: string }> = {
     action: "Pode ser falta de vagas, bloqueio silencioso ou mudança no site; confira abrindo a busca à mão.",
   },
   cdp_indisponivel: {
-    message: "o Chrome dedicado não foi encontrado.",
-    action: "Abra-o com scripts/chrome-dedicado.ps1 e busque de novo.",
+    message: "não foi possível conectar ao Chrome dedicado.",
+    action: "Se estiver aberto, feche-o; abra de novo e busque outra vez.",
   },
   http_erro: {
     message: "a fonte não respondeu como esperado.",
     action: "Tente novamente em alguns minutos.",
   },
   interrompida: {
-    message: "a busca foi interrompida (o aplicativo foi fechado).",
-    action: "Busque de novo.",
+    message: "a busca foi interrompida (por você ou pelo fechamento do aplicativo).",
+    action: "Retome para continuar de onde parou.",
   },
   erro_interno: {
     message: "erro inesperado ao ler a fonte.",

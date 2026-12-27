@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { apiGet, apiSend } from "./client";
 import type { Atualizacao, BrowserStatus, Config, Conjunto, DescartadasPage, Estatisticas, Health, Job, JobsPage, Keyword, KeywordType, Logs, Run, Scanner } from "./types";
 
@@ -91,13 +92,32 @@ export function useDeleteKeyword() {
   });
 }
 
-/** Histórico; enquanto a execução mais recente está rodando, atualiza no intervalo da config (polling). */
+/** A busca em andamento, qualquer que seja o id (`null` sem nenhuma). Quando ela muda, o histórico é relido. */
+export function useActiveRun() {
+  const client = useQueryClient();
+  const pollMs = useConfig().data?.api.poll_interval_ms;
+  const query = useQuery({
+    queryKey: ["runs", "ativa"],
+    queryFn: () => apiGet<Run | null>("/api/runs/ativa"),
+    refetchInterval: (current) => (current.state.data && pollMs ? pollMs : false),
+  });
+  const id = query.data?.id ?? null;
+  const previous = useRef(id);
+  useEffect(() => {
+    if (previous.current !== id) client.invalidateQueries({ queryKey: ["runs"], exact: true });
+    previous.current = id;
+  }, [id, client]);
+  return query;
+}
+
+/** Histórico; enquanto há busca em andamento, atualiza no intervalo da config (polling). */
 export function useRuns() {
   const pollMs = useConfig().data?.api.poll_interval_ms;
+  const ativa = useActiveRun().data;
   return useQuery({
     queryKey: ["runs"],
     queryFn: () => apiGet<Run[]>("/api/runs"),
-    refetchInterval: (query) => (query.state.data?.[0]?.status === "executando" && pollMs ? pollMs : false),
+    refetchInterval: (query) => ((ativa || query.state.data?.[0]?.status === "executando") && pollMs ? pollMs : false),
   });
 }
 
@@ -106,6 +126,15 @@ export function useStartRun() {
   return useMutation({
     mutationFn: (input: { fontes?: string[] | null; retomar_run_id?: number; localidade?: string; modalidade?: string; janela_dias?: number; conjunto_ids?: number[] }) => apiSend<{ id: number }>("POST", "/api/runs", input),
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
+  });
+}
+
+/** Pede a parada da execução em andamento; o polling mostra quando ela encerra. */
+export function useCancelRun() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: number) => apiSend<void>("POST", `/api/runs/${runId}/cancel`),
+    onSettled: () => client.invalidateQueries({ queryKey: ["runs"] }),
   });
 }
 

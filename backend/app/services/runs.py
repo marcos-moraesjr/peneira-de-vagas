@@ -19,6 +19,13 @@ def get_run(conn: sqlite3.Connection, run_id: int) -> dict:
     return _with_sources(conn, run)
 
 
+def active_run(conn: sqlite3.Connection, ocupada: int | None) -> dict | None:
+    """Execução da busca ativa. `ocupada` (registro em memória) vale como 'executando' entre um conjunto e outro."""
+    where, value = ("id=?", ocupada) if ocupada is not None else ("status=?", "executando")
+    run = conn.execute(f"SELECT * FROM runs WHERE {where}", (value,)).fetchone()
+    return None if run is None else {**_with_sources(conn, run), "status": "executando"}
+
+
 def ensure_idle(conn: sqlite3.Connection) -> None:
     if conn.execute("SELECT 1 FROM runs WHERE status='executando'").fetchone():
         raise Conflict("Há uma execução em andamento")

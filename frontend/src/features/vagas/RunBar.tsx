@@ -1,12 +1,9 @@
 import { useState } from "react";
 import type { Run } from "../../api/types";
-import { buttonPrimary } from "../../components/ui";
-import { sourceLabel } from "../../lib/failures";
+import { buttonPrimary, buttonSecondary } from "../../components/ui";
+import { PRECISAM_DO_NAVEGADOR, sourceLabel } from "../../lib/failures";
 import { timeAgo } from "../../lib/format";
 import { MODALIDADES } from "../../lib/format";
-
-/** Plataformas que só buscam com o Chrome dedicado aberto (a Gupy usa a API e não precisa). */
-const PRECISAM_DO_NAVEGADOR = ["linkedin", "indeed"];
 
 const campo = "flex items-center gap-2 text-sm text-grafite-700";
 const controle = "rounded-botao border border-linha bg-painel px-3 py-2 text-dado text-grafite-900";
@@ -88,6 +85,8 @@ type Props = {
   onSequenciaChange: (ids: number[]) => void;
   /** Retoma, na mesma execução, só a fonte que falhou, da página em que parou. */
   onRetomar: (runId: number, fonte: string) => void;
+  onInterromper: (runId: number) => void;
+  interrompendo: boolean;
   hint?: string;
 };
 
@@ -137,6 +136,8 @@ export function RunBar({
   sequencia,
   onSequenciaChange,
   onRetomar,
+  onInterromper,
+  interrompendo,
   hint,
 }: Props) {
   const [selected, setSelected] = useState<string[]>(sources);
@@ -185,6 +186,11 @@ export function RunBar({
           >
             {running ? "Buscando…" : "Buscar agora"}
           </button>
+          {running && (
+            <button type="button" className={buttonSecondary} disabled={interrompendo} onClick={() => onInterromper(latest.id)}>
+              Interromper
+            </button>
+          )}
           <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-grafite-700" disabled={running}>
             <legend className="sr-only">Plataformas da busca</legend>
             {sources.map((name) => (

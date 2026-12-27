@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 
 from ..config import MODALIDADES, Settings
 from ..deps import get_conn, get_now, get_settings
-from ..errors import DomainError
+from ..errors import Conflict, DomainError
 from ..schemas import RunIn, RunOut, RunsCleared, RunStarted
 from ..services import logs, run_service, runs
 from ..services.search_query import ESTADOS_BRASIL
@@ -68,7 +68,8 @@ def start_run(
 
     run_id = run_service.start_run(
         conn, run_settings, sources, now, request.app.state.spawn, request.app.state.manifest,
-        body.conjunto_ids if body else None, parametros, fontes_para,
+        body.conjunto_ids if body else None, parametros, fontes_para, request.app.state.gate.parada,
+        request.app.state.ocupacao,
     )
     return RunStarted(id=run_id)
 
@@ -81,9 +82,34 @@ def _resume_run(request: Request, body: RunIn, conn: sqlite3.Connection, setting
     sources = build_sources(run_settings, request.app.state.gate) if custom_search else request.app.state.sources_factory()
     sources = _fontes_pedidas(sources, body.fontes)
     run_id = run_service.resume_run(
-        conn, run_settings, sources, now, body.retomar_run_id, request.app.state.spawn, request.app.state.manifest
+        conn, run_settings, sources, now, body.retomar_run_id, request.app.state.spawn, request.app.state.manifest,
+        request.app.state.gate.parada, _busca_base(request, saved, settings) if saved["sequencia_pendente"] else None,
+        request.app.state.ocupacao,
     )
     return RunStarted(id=run_id)
+
+
+def _busca_base(request: Request, saved: dict, settings: Settings) -> run_service.BuscaBase:
+    """Busca dos conjuntos que faltam: todas as plataformas da execução, sem o estado do conjunto retomado."""
+    base = _com_parametros(settings, None, saved["modalidade"], saved["janela_dias"])
+    custom_search = any(saved[key] is not None for key in ("modalidade", "janela_dias"))
+    fontes = [fonte["fonte"] for fonte in saved["fontes"]]
+
+    def fontes_para(config: Settings) -> list:
+        return _fontes_pedidas(build_sources(config, request.app.state.gate), fontes)
+
+    sources = fontes_para(base) if custom_search else _fontes_pedidas(request.app.state.sources_factory(), fontes)
+    return run_service.BuscaBase(base, sources, fontes_para)
+
+
+@router.post("/runs/{run_id}/cancel", status_code=202)
+def cancel_run(run_id: int, request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> None:
+    """Pede a interrupção; a execução encerra sozinha no próximo ponto de checagem, com a posição salva."""
+    entre_conjuntos = request.app.state.ocupacao.run_id == run_id
+    if runs.get_run(conn, run_id)["status"] != "executando" and not entre_conjuntos:
+        raise Conflict(f"A execução {run_id} não está em andamento")
+    request.app.state.gate.parada.pedir()
+    request.app.state.gate.interromper()
 
 
 @router.get("/runs", response_model=list[RunOut])
@@ -107,6 +133,12 @@ def delete_run(run_id: int, conn: sqlite3.Connection = Depends(get_conn), settin
     removidas = runs.delete_run(conn, run_id)
     logs.remover_execucao(settings.geral.log_dir, run_id)
     return RunsCleared(removidas=removidas)
+
+
+@router.get("/runs/ativa", response_model=RunOut | None)
+def get_active_run(request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> dict | None:
+    """A busca em andamento, qualquer que seja o id; `null` sem nenhuma."""
+    return runs.active_run(conn, request.app.state.ocupacao.run_id)
 
 
 @router.get("/runs/{run_id}", response_model=RunOut)

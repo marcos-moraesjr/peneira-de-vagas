@@ -116,9 +116,21 @@ def test_excluir_execucao_em_andamento_devolve_409(settings):
     assert "andamento" in resposta.json()["detail"]
 
 
-def test_nao_ha_rota_para_interromper_uma_execucao(client):
+def test_interromper_a_execucao_em_andamento_devolve_202_e_acende_o_pedido(settings):
+    with make_client(settings, [StubSource()], spawn=lambda fn: None) as test_client:
+        run_id = test_client.post("/api/runs").json()["id"]
+        assert test_client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+        assert test_client.app.state.gate.parada.pedida()
+        test_client.app.state.gate.parada.iniciar()
+
+
+def test_interromper_execucao_ja_encerrada_devolve_409(client):
     run_id = client.post("/api/runs").json()["id"]
-    assert client.post(f"/api/runs/{run_id}/cancel").status_code in (404, 405)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 409
+
+
+def test_interromper_execucao_inexistente_devolve_404(client):
+    assert client.post("/api/runs/999/cancel").status_code == 404
 
 
 def test_execucao_inexistente_devolve_404(client):

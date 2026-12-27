@@ -1,6 +1,6 @@
 import pytest
 
-from backend.app.sources.browser import playwright_session
+from backend.app.sources.navigator import playwright_session
 from backend.app.sources.errors import SourceBlocked, SourceUnavailable
 from backend.app.sources.registry import build_sources
 
@@ -49,7 +49,7 @@ def _playwright_falso(monkeypatch, pagina):
         def start(self):
             return Playwright()
 
-    monkeypatch.setattr("backend.app.sources.browser.sync_playwright", lambda: Inicio())
+    monkeypatch.setattr("backend.app.sources.navigator.sync_playwright", lambda: Inicio())
 
 
 def test_bloqueio_mantem_a_aba_aberta_para_o_usuario_resolver(settings, monkeypatch):

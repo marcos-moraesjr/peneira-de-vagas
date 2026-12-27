@@ -170,6 +170,9 @@ def test_migracao_v1_para_v2_adiciona_a_coluna_e_faz_copia(conn, settings):
         conn.execute(f"ALTER TABLE run_sources DROP COLUMN {coluna}")
     conn.execute("ALTER TABLE runs DROP COLUMN duplicadas")
     conn.execute("ALTER TABLE jobs DROP COLUMN resgatada")
+    conn.execute("ALTER TABLE runs DROP COLUMN sequencia_pendente")  # coluna da migração 19, que também roda neste teste
+    conn.execute("ALTER TABLE runs DROP COLUMN termos")  # colunas da migração 20, que também roda neste teste
+    conn.execute("ALTER TABLE run_sources DROP COLUMN termos_pulados")
     conn.execute("DROP TABLE keywords")  # volta ao esquema 1 (migração 4 também roda neste teste)
     conn.execute("DROP TABLE conjuntos")
     conn.executescript(db.MIGRATIONS[1])
@@ -206,3 +209,9 @@ def test_start_run_grava_as_versoes_do_manifesto(conn, settings):
     spawned = []
     run_id = run_service.start_run(conn, settings, [BrokenSource()], lambda: NOW, spawn=spawned.append, manifest=make_manifest(versao="2.0.1"))
     assert conn.execute("SELECT scanner_versao FROM run_sources WHERE run_id=?", (run_id,)).fetchone()[0] == "2.0.1"
+
+
+def test_interromper_nao_conta_como_quebra_do_scanner(conn, settings):
+    for _ in range(settings.versionamento.falhas_consecutivas):
+        add_run(conn, "falha", motivo="interrompida")
+    assert evaluate(conn, settings)["falhas_consecutivas"] == 0

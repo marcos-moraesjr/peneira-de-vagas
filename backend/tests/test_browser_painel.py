@@ -3,10 +3,11 @@ from contextlib import contextmanager
 
 import pytest
 
-from backend.app.sources.browser import BrowserSource, PlaywrightNavigator
+from backend.app.sources.browser import BrowserSource
+from backend.app.sources.navigator import PlaywrightNavigator
 from backend.app.sources.errors import SourceLayoutChanged
 from backend.app.sources.types import Job
-from backend.tests.test_browser_source import ExpandableSite, FakeNavigator, PanelOnlySite
+from backend.tests.browser_fakes import ExpandableSite, FakeNavigator, PanelOnlySite
 
 
 def test_depois_de_navegar_para_uma_vaga_as_seguintes_vao_direto_ao_link_sem_tentar_o_painel(settings):

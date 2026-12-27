@@ -26,6 +26,7 @@ export function mockApi(userRoutes: Record<string, Handler | unknown>) {
   let sequencia: number[] = [];
   const routes: Record<string, Handler | unknown> = {
     "GET /api/scanners": [],
+    "GET /api/runs/ativa": () => null,
     "GET /api/conjuntos/sequencia": () => ({ conjunto_ids: sequencia }),
     "PUT /api/conjuntos/sequencia": (body: unknown) => {
       sequencia = (body as { conjunto_ids: number[] }).conjunto_ids;

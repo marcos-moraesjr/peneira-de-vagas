@@ -21,7 +21,7 @@ class FontePaginada:
         self._detalhes = detalhes or {}
         self._falha = falha
 
-    def search_and_enrich(self, termos, select_jobs, on_job=None, inicio=(0, 0), on_page=None):
+    def search_and_enrich(self, termos, select_jobs, on_job=None, inicio=(0, 0), on_page=None, pulados=None):
         lidas = []
         for pagina in self._paginas:
             lidas += pagina

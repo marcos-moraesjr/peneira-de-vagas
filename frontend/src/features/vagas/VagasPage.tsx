@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { useBrowser, useClearJobs, useConfig, useConjuntos, useJobs, useKeywords, useMarkAllSeen, useRecalcularPontuacao, useRuns, useSetCandidatada, useSetExcluida, useSaveSequencia, useSequencia, useSetSeen, useStartRun } from "../../api/hooks";
+import { useActiveRun, useBrowser,useCancelRun, useClearJobs, useConfig, useConjuntos, useJobs, useKeywords, useMarkAllSeen, useRecalcularPontuacao, useRuns, useSetCandidatada, useSetExcluida, useSaveSequencia, useSequencia, useSetSeen, useStartRun } from "../../api/hooks";
 import type { SeenFilter } from "../../api/types";
 import { buttonSecondary, inputClass } from "../../components/ui";
 import { SOURCES } from "../../lib/failures";
@@ -72,9 +72,13 @@ export function VagasPage() {
   const maxDiasValue = maxDias === "" ? undefined : Number(maxDias);
   const minPontosValue = minPontos === "" ? undefined : Number(minPontos);
   const runs = useRuns();
-  const latest = runs.data?.[0];
+  const ativa = useActiveRun().data;
+  // A busca em andamento manda na tela, mesmo sendo uma execução antiga retomada.
+  const latest = ativa ?? runs.data?.[0];
+  const execucoes = (runs.data ?? []).map((run) => (run.id === ativa?.id ? ativa : run));
   const keywords = useKeywords("busca");
   const startRun = useStartRun();
+  const cancelRun = useCancelRun();
   const sequencia = useSequencia().data ?? [];
   const saveSequencia = useSaveSequencia();
   const jobs = useJobs({ visto: seen === "novas" ? false : undefined, fonte, q, local, conjuntoId, todosConjuntos, excluidas: seen === "excluidas", candidatadas: seen === "candidatadas", ordenar: sort?.column, direcao: sort?.direction, maxDias: maxDiasValue, minPontos: minPontosValue }, page, latest?.status === "executando");
@@ -124,7 +128,7 @@ export function VagasPage() {
     <div className="space-y-3">
       <RunBar
         latest={latest}
-        runs={runs.data ?? []}
+        runs={execucoes}
         canSearch={(keywords.data?.length ?? 0) > 0}
         navegadorAberto={browser.data?.aberto}
         starting={startRun.isPending}
@@ -138,19 +142,22 @@ export function VagasPage() {
         sequencia={sequencia}
         onSequenciaChange={(ids) => saveSequencia.mutate(ids)}
         onRetomar={(runId, fonte) => startRun.mutate({ retomar_run_id: runId, fontes: [fonte] })}
+        onInterromper={(runId) => cancelRun.mutate(runId)}
+        interrompendo={cancelRun.isPending}
         hint={keywords.data?.length || !keywords.isSuccess ? undefined : "Adicione ao menos uma palavra-chave na aba Parâmetros de busca."}
       />
       {startRun.error && <ErrorBox message={startRun.error.message} />}
+      {cancelRun.error && <ErrorBox message={cancelRun.error.message} />}
       {recalcular.isError && <ErrorBox message={recalcular.error.message} />}
       <VerificationPrompt running={latest?.status === "executando"} />
       <ChromeStatus>
         <RunStatus
           latest={latest}
-          runs={runs.data ?? []}
+          runs={execucoes}
           sequencia={sequencia.map((id) => conjuntos.find((item) => item.id === id)?.nome ?? String(id))}
         />
       </ChromeStatus>
-      <FailureBanner run={latest} onResume={(runId) => startRun.mutate({ retomar_run_id: runId })} resuming={startRun.isPending} />
+      <FailureBanner run={latest} onResume={(runId) => startRun.mutate({ retomar_run_id: runId })} resuming={startRun.isPending} navegadorAberto={browser.data?.aberto} />
       <ScannerBanner />
       <UpdateNotice />
       <section aria-label="Filtros da lista" className="space-y-2 rounded-painel border border-linha bg-painel px-4 py-3">

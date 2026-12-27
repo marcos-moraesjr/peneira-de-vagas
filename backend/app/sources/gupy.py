@@ -13,6 +13,7 @@ import httpx
 from ..config import Settings
 from ..services.search_query import platform_params
 from .errors import SourceLayoutChanged, SourceUnavailable
+from .parada import Parada
 from .types import Job
 
 MODALIDADE_DA_GUPY = {"remote": "remoto", "hybrid": "hibrido", "on-site": "presencial"}
@@ -31,8 +32,10 @@ class GupySource:
     name = "gupy"
 
     def __init__(
-        self, settings: Settings, client: httpx.Client | None = None, clock: Callable[[], datetime] | None = None
+        self, settings: Settings, client: httpx.Client | None = None, clock: Callable[[], datetime] | None = None,
+        parada: Parada | None = None,
     ):
+        self._parada = parada or Parada()
         self._settings = settings
         self._client = client
         self._clock = clock or (lambda: datetime.now(timezone.utc))
@@ -48,6 +51,7 @@ class GupySource:
     def enrich(self, jobs: list[Job], on_job: Callable[[Job], None] | None = None) -> list[Job]:
         """A lista da Gupy já traz a descrição; não há página de detalhe a abrir."""
         for job in jobs:
+            self._parada.checar()
             if on_job:
                 on_job(job)
         return jobs
@@ -59,11 +63,12 @@ class GupySource:
         on_job: Callable[[Job], None] | None = None,
         inicio: tuple[int, int] = (0, 0),
         on_page: Callable[[int, int], None] | None = None,
+        pulados: dict[int, int] | None = None,
     ) -> list[Job]:
         """Página a página: entrega as vagas novas de cada página antes de pedir a próxima, para a retomada.
 
         `inicio` = (índice do termo, página) a pedir primeiro; `on_page(termo, pagina)` recebe a **próxima**
-        posição depois de cada página entregue."""
+        posição depois de cada página entregue. `pulados` não é usado: a Gupy não pula termo, a falha a encerra."""
         client = self._client or httpx.Client(timeout=self._settings.gupy.timeout_s)
         try:
             return self._collect_by_page(client, termos, select_jobs, on_job, inicio, on_page)
@@ -79,6 +84,7 @@ class GupySource:
         for index, termo in enumerate(termos):
             if index < first_term:
                 continue
+            self._parada.checar()
             for page_number, jobs in self._pages(client, termo, first_page if index == first_term else 0):
                 page = []
                 for job in jobs:
@@ -114,6 +120,7 @@ class GupySource:
         para antes se acabarem as vagas do termo."""
         offset = first_page * self._settings.gupy.page_size
         for page_number in range(first_page, self._settings.limites.max_paginas_por_termo):
+            self._parada.checar()
             payload = self._request(client, termo, offset)
             items = payload["data"]
             yield page_number, [self._to_job(item) for item in items]

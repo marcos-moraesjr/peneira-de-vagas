@@ -39,9 +39,27 @@ class SourceEmpty(SourceError):
     motivo = "zero_resultados"
 
 
+class SourceInterrupted(SourceError):
+    """O usuário pediu para parar: a fonte fica retomável da posição salva."""
+
+    motivo = "interrompida"
+
+
 class SourceUnavailable(SourceError):
     motivo = "http_erro"
 
 
 class SourceRateLimited(SourceUnavailable):
     """HTTP 401/403/429: limitação de taxa ou bloqueio. Encerra a fonte; nunca é repetido nem contornado."""
+
+
+class BrowserClosed(SourceUnavailable):
+    """A aba ou o Chrome dedicado foi fechado durante a leitura: nada mais a tentar nesta fonte."""
+
+    motivo = "cdp_indisponivel"
+
+
+class PageReadError(SourceUnavailable):
+    """O Playwright não conseguiu ler a página aberta (elemento sumiu, tempo esgotado, navegação no meio)."""
+
+    motivo = "erro_interno"

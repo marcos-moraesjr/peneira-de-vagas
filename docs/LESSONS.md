@@ -213,6 +213,7 @@ Crie conforme a necessidade; sugestão inicial:
 - **Como funcionava**: `POST /api/runs/{id}/cancel` acendia um `threading.Event` por execução (`app.state.cancel`) e o `VerificationGate.cancel()`; `run_service` e `BrowserSource` checavam o evento entre etapas, páginas e vagas e levantavam `SourceInterrupted`; o front tinha o botão **Interromper** (`useCancelRun`).
 - **Parâmetros removidos**: a rota `cancel`, `app.state.cancel`, o argumento `cancel` de `execute_run`/`start_run`, `SourceInterrupted`, `VerificationGate.cancel/check/reset`, `runs.ensure_running`. O motivo `interrompida` continua: é o que `db.close_stale_runs` grava quando o processo cai no meio de uma execução.
 - **Motivo**: pedido do usuário. Agora a execução só termina sozinha (ou ao fechar o app); a espera de verificação manual acaba ao confirmar ou no prazo de `espera_verificacao_s`.
+- **Revertida (2026-12-27)**: pedido do usuário. Sem o botão, a saída era fechar o Chrome ou reiniciar o backend, o que deixava execuções a excluir. O Interromper atual está em `ARCHITECTURE.md`, fluxo item 12.
 
 ### Regra alterada: limite de páginas por palavra-chave e de termos de busca (2026-10-15)
 - **Antes:** `[limites] max_vagas_lista = 300` valia para a fonte inteira: os primeiros termos podiam consumir o teto e os últimos nem eram pesquisados. `[busca] max_termos_busca = 10` só barrava a criação de termos novos; um conjunto já maior era buscado inteiro.
@@ -305,3 +306,23 @@ Crie conforme a necessidade; sugestão inicial:
 - **Causa raiz**: após o clique a fonte esperava só a pausa de detalhe; o painel anterior seguia na tela (reproduzido no DOM real).
 - **Correção**: scanner `linkedin` 1.12.2: espera o ID da vaga no painel antes de ler.
 - **Risco futuro**: descrições gravadas antes podem estar trocadas. No Indeed o painel também é lido sem conferir o ID; não verificado.
+
+### Retomada rodava invisível e perdia a sequência (2026-12-27)
+
+- **Contexto**: **Retomar** num conjunto que não era a execução de maior id.
+- **Causa raiz**: a tela só olhava `runs[0]`; a retomada chamava só `execute_run`; entre um conjunto e outro nada constava como `executando`.
+- **Impacto**: sem andamento nem Interromper, `409` em nova busca e conjuntos restantes perdidos.
+- **Correção**: `GET /api/runs/ativa`, `runs.sequencia_pendente` (v19) e `services/ocupacao.py`.
+- **Risco futuro**: tela nova que deduza o andamento por `runs[0]` repete o erro.
+
+### Regra alterada: retomada usa os termos da execução e refaz os pulados (2026-12-27)
+- **Antes**: a posição era o índice na lista atual de palavras-chave, e passava por cima do termo pulado.
+- **Agora**: a execução grava os termos (`runs.termos`) e cada fonte os pulados (`run_sources.termos_pulados`).
+- **Por quê**: editar palavras entre a falha e a retomada pulava o termo errado, e o pulado nunca era refeito.
+
+### LinkedIn e Indeed: `cdp_indisponivel` com o Chrome dedicado aberto (2026-12-27)
+
+- **Contexto**: a tela mostrava o Chrome aberto e as duas fontes falhavam após cerca de 30 s; a sonda `/json/version` respondia.
+- **Causa**: não confirmada. A exceção de `connect_over_cdp` era descartada; a falha não se reproduziu depois.
+- **Correção**: a causa vai para o detalhe da fonte e para o log.
+- **Risco futuro**: se repetir, ler o detalhe; fechar e reabrir o Chrome dedicado.

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-from backend.app.sources.browser import PlaywrightNavigator
+from backend.app.sources.navigator import PlaywrightNavigator
 from backend.app.sources.indeed import IndeedSite
 from backend.app.sources.linkedin import LinkedInSite
 

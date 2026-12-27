@@ -1,4 +1,5 @@
 """SQLite (stdlib): esquema versionado, deduplicação e consultas de execução."""
+import json
 import shutil
 import sqlite3
 from pathlib import Path
@@ -229,12 +230,22 @@ ALTER TABLE runs ADD COLUMN duplicadas INTEGER;
 ALTER TABLE jobs ADD COLUMN resgatada INTEGER NOT NULL DEFAULT 0;
 """
 
+# V19: conjuntos que a sequência ainda não buscou (lista JSON de ids), gravados na execução: a retomada os segue.
+_MIGRATION_V19 = "ALTER TABLE runs ADD COLUMN sequencia_pendente TEXT;"
+
+# V20: posição confiável. A execução guarda os termos buscados (lista JSON; a retomada usa esta, não a atual) e cada
+# fonte os termos pulados por falha transitória (JSON `[[índice, página]]`), refeitos na retomada.
+_MIGRATION_V20 = """
+ALTER TABLE runs ADD COLUMN termos TEXT;
+ALTER TABLE run_sources ADD COLUMN termos_pulados TEXT;
+"""
+
 # Versão do esquema → script. Banco existente é copiado para backup_dir antes de qualquer migração.
 MIGRATIONS = {
     1: _SCHEMA_V1, 2: _MIGRATION_V2, 3: _MIGRATION_V3, 4: _MIGRATION_V4,
     5: _MIGRATION_V5, 6: _MIGRATION_V6, 7: _MIGRATION_V7, 8: _MIGRATION_V8, 9: _MIGRATION_V9,
     10: _MIGRATION_V10, 11: _MIGRATION_V11, 12: _MIGRATION_V12, 13: _MIGRATION_V13, 14: _MIGRATION_V14, 15: _MIGRATION_V15, 16: _MIGRATION_V16, 17: _MIGRATION_V17,
-    18: _MIGRATION_V18,
+    18: _MIGRATION_V18, 19: _MIGRATION_V19, 20: _MIGRATION_V20,
 }
 SCHEMA_VERSION = max(MIGRATIONS)
 
@@ -349,6 +360,24 @@ def reopen_run(conn: sqlite3.Connection, run_id: int, fontes: list[str]) -> None
         raise
 
 
+def set_sequencia_pendente(conn: sqlite3.Connection, run_id: int, conjunto_ids: list[int]) -> None:
+    pendentes = json.dumps(conjunto_ids) if conjunto_ids else None
+    conn.execute("UPDATE runs SET sequencia_pendente=? WHERE id=?", (pendentes, run_id))
+    conn.commit()
+
+
+def sequencia_pendente(conn: sqlite3.Connection, run_id: int) -> list[int]:
+    row = conn.execute("SELECT sequencia_pendente FROM runs WHERE id=?", (run_id,)).fetchone()
+    return json.loads(row[0]) if row and row[0] else []
+
+
+def termos_da_execucao(conn: sqlite3.Connection, run_id: int, atuais: list[str]) -> list[str]:
+    """Os termos gravados na execução; na primeira vez grava e devolve os `atuais`."""
+    conn.execute("UPDATE runs SET termos=? WHERE id=? AND termos IS NULL", (json.dumps(atuais), run_id))
+    conn.commit()
+    return json.loads(conn.execute("SELECT termos FROM runs WHERE id=?", (run_id,)).fetchone()[0])
+
+
 def close_stale_runs(conn: sqlite3.Connection, now: str) -> None:
     """Execução que ficou 'executando' (processo caiu) vira concluída com falha 'interrompida'."""
     conn.execute(
@@ -356,6 +385,17 @@ def close_stale_runs(conn: sqlite3.Connection, now: str) -> None:
         "WHERE status IN ('aguardando','buscando') AND run_id IN (SELECT id FROM runs WHERE status='executando')"
     )
     conn.execute("UPDATE runs SET status='concluida', fim=? WHERE status='executando'", (now,))
+    conn.commit()
+
+
+def close_run(conn: sqlite3.Connection, run_id: int, now: str, detalhe: str) -> None:
+    """Encerra uma execução que quebrou: as fontes sem resultado viram falha; a já concluída não é tocada."""
+    conn.execute(
+        "UPDATE run_sources SET status='falha', motivo='erro_interno', detalhe=? "
+        "WHERE run_id=? AND status IN ('aguardando','buscando')",
+        (detalhe, run_id),
+    )
+    conn.execute("UPDATE runs SET status='concluida', fim=? WHERE id=? AND status='executando'", (now, run_id))
     conn.commit()
 
 
