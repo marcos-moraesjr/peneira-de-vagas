@@ -184,6 +184,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/estatisticas/tempos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumo Tempos */
+        get: operations["resumo_tempos_api_estatisticas_tempos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/descartadas": {
         parameters: {
             query?: never;
@@ -565,6 +582,17 @@ export interface components {
             /** Aberto */
             aberto: boolean;
         };
+        /** CategoriasTempoOut */
+        CategoriasTempoOut: {
+            /** Espera Site */
+            espera_site: number;
+            /** Pausa Ritmo */
+            pausa_ritmo: number;
+            /** Processamento */
+            processamento: number;
+            /** Falha */
+            falha: number;
+        };
         /** ConfigApi */
         ConfigApi: {
             /** Jobs Page Size */
@@ -749,6 +777,41 @@ export interface components {
             /** Execucoes Sem Dados */
             execucoes_sem_dados: number;
         };
+        /** EtapaTempoOut */
+        EtapaTempoOut: {
+            /** Etapa */
+            etapa: string;
+            /** Vezes */
+            vezes: number;
+            /** Mediana Ms */
+            mediana_ms: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** FonteTempoOut */
+        FonteTempoOut: {
+            /** Fonte */
+            fonte: string;
+            /** Vagas */
+            vagas: number;
+            /** Mediana Ms */
+            mediana_ms: number | null;
+            /** P90 Ms */
+            p90_ms: number | null;
+            /** Mediana Na Meta */
+            mediana_na_meta: boolean | null;
+            /** P90 Na Meta */
+            p90_na_meta: boolean | null;
+            /** Duracao Ms */
+            duracao_ms: number;
+            categorias: components["schemas"]["CategoriasTempoOut"];
+            /** Etapas */
+            etapas: components["schemas"]["EtapaTempoOut"][];
+            /** Vaga A Vaga */
+            vaga_a_vaga: components["schemas"]["VagaTempoOut"][];
+            /** Mais Lentas */
+            mais_lentas: components["schemas"]["VagaLentaOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -875,6 +938,15 @@ export interface components {
             /** Atualizadas */
             atualizadas: number;
         };
+        /** PassoOut */
+        PassoOut: {
+            /** Etapa */
+            etapa: string;
+            /** Duracao Ms */
+            duracao_ms: number;
+            /** Resultado */
+            resultado: string;
+        };
         /** RecalcularOut */
         RecalcularOut: {
             /** Atualizadas */
@@ -975,6 +1047,37 @@ export interface components {
         SequenciaIO: {
             /** Conjunto Ids */
             conjunto_ids: number[];
+        };
+        /** TemposOut */
+        TemposOut: {
+            /** Run Id */
+            run_id: number | null;
+            /** Meta Mediana Ms */
+            meta_mediana_ms: number;
+            /** Meta P90 Ms */
+            meta_p90_ms: number;
+            /** Fontes */
+            fontes: components["schemas"]["FonteTempoOut"][];
+        };
+        /** VagaLentaOut */
+        VagaLentaOut: {
+            /** Id Da Vaga */
+            id_da_vaga: string;
+            /** Total Ms */
+            total_ms: number;
+            /** Falhou */
+            falhou: boolean;
+            /** Etapas */
+            etapas: components["schemas"]["PassoOut"][];
+        };
+        /** VagaTempoOut */
+        VagaTempoOut: {
+            /** Id Da Vaga */
+            id_da_vaga: string;
+            /** Total Ms */
+            total_ms: number;
+            /** Falhou */
+            falhou: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1403,6 +1506,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EstatisticasOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resumo_tempos_api_estatisticas_tempos_get: {
+        parameters: {
+            query?: {
+                run_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemposOut"];
                 };
             };
             /** @description Validation Error */

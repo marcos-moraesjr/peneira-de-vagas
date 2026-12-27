@@ -198,6 +198,10 @@ Crie conforme a necessidade; sugestão inicial:
 - **Impacto**: todas as vagas do Indeed ficavam sem `publicada_em` (coluna "Publicada" vazia; `max_dias` nunca as descartava).
 - **Correção**: scanner `indeed` 1.7.0 lê `datePosted`; o texto do `body` ficou como reserva. Lição: seletor de fonte só entra com HTML real salvo como amostra de teste.
 
+### LinkedIn: "Compartilhada há N" sem data (2026-12-27)
+- **Contexto**: 138 de 236 vagas abertas no detalhe ficaram sem `publicada_em`.
+- **Causa raiz**: o painel mostra "Compartilhada há 1 dia" e `find_published_line` não aceitava o prefixo.
+- **Correção**: scanner `linkedin` 1.17.1 aceita o prefixo. Lição: ler a linha real do painel antes de supor que o site omite a data.
 
 ### Remoção: filtro único `localidade` da listagem (2026-10-15)
 - **Como funcionava**: `GET /api/jobs?localidade=` e o corpo de `POST /api/jobs/mark-seen` filtravam pelo texto livre da localidade (contém, sem acento); a tela tinha um campo "Localidade".
@@ -305,7 +309,7 @@ Crie conforme a necessidade; sugestão inicial:
 - **Contexto**: vaga barrada por `eletrico` sem a palavra na página; o texto gravado era de outra empresa.
 - **Causa raiz**: após o clique a fonte esperava só a pausa de detalhe; o painel anterior seguia na tela (reproduzido no DOM real).
 - **Correção**: scanner `linkedin` 1.12.2: espera o ID da vaga no painel antes de ler.
-- **Risco futuro**: descrições gravadas antes podem estar trocadas. No Indeed o painel também é lido sem conferir o ID; não verificado.
+- **Risco futuro**: descrições gravadas antes podem estar trocadas. No Indeed (`indeed` 1.17.0) a descrição na tela é marcada antes do clique e só a trocada é lida.
 
 ### Retomada rodava invisível e perdia a sequência (2026-12-27)
 
@@ -326,3 +330,10 @@ Crie conforme a necessidade; sugestão inicial:
 - **Causa**: não confirmada. A exceção de `connect_over_cdp` era descartada; a falha não se reproduziu depois.
 - **Correção**: a causa vai para o detalhe da fonte e para o log.
 - **Risco futuro**: se repetir, ler o detalhe; fechar e reabrir o Chrome dedicado.
+
+### Regra alterada: intervalo entre cliques e descrição lida reaproveitada (2026-12-27)
+
+- **Antes:** pausa de 2 a 3,5 s depois do painel pronto; vaga reprovada no detalhe era reaberta a cada execução.
+- **Depois:** 1 a 1,5 s entre um clique e o próximo, com carregamento, leitura e gravação dentro dele; descrição lida fica em `lidas_detalhe`. `pausa_max_s` do usuário caiu de 5 para 3 s.
+- **Motivo:** meta de mediana 5 s e p90 7 s por vaga; pedido do usuário. Medido: LinkedIn 1,30/1,60 s em 236 vagas, sem HTTP 429 nesta amostra.
+- **Risco futuro:** intervalo menor aumenta o risco de HTTP 429 (ver a entrada de 2026-10-15); se voltar, subir `pausa_detalhe_*` e `pausa_max_s`.

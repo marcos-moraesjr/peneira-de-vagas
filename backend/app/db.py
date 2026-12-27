@@ -240,12 +240,39 @@ ALTER TABLE runs ADD COLUMN termos TEXT;
 ALTER TABLE run_sources ADD COLUMN termos_pulados TEXT;
 """
 
+# V21: descrições já lidas no detalhe, para reavaliar a vaga sem reabrir a página. Não depende de conjunto.
+_MIGRATION_V21 = """
+CREATE TABLE lidas_detalhe (
+    fonte TEXT NOT NULL,
+    id_da_vaga TEXT NOT NULL,
+    trecho TEXT NOT NULL,
+    publicada_em TEXT,
+    lida_em TEXT NOT NULL,
+    PRIMARY KEY (fonte, id_da_vaga)
+);
+"""
+
+# V22: duração de cada etapa da busca. `inicio_ms` é relativo ao começo da execução (na retomada, ao dela).
+_MIGRATION_V22 = """
+CREATE TABLE tempos_execucao (
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    fonte TEXT NOT NULL,
+    id_da_vaga TEXT,
+    etapa TEXT NOT NULL,
+    inicio_ms INTEGER NOT NULL,
+    duracao_ms INTEGER NOT NULL,
+    resultado TEXT NOT NULL CHECK (resultado IN ('ok', 'nova_tentativa', 'falha'))
+);
+CREATE INDEX idx_tempos_execucao ON tempos_execucao (run_id, fonte);
+"""
+
 # Versão do esquema → script. Banco existente é copiado para backup_dir antes de qualquer migração.
 MIGRATIONS = {
     1: _SCHEMA_V1, 2: _MIGRATION_V2, 3: _MIGRATION_V3, 4: _MIGRATION_V4,
     5: _MIGRATION_V5, 6: _MIGRATION_V6, 7: _MIGRATION_V7, 8: _MIGRATION_V8, 9: _MIGRATION_V9,
     10: _MIGRATION_V10, 11: _MIGRATION_V11, 12: _MIGRATION_V12, 13: _MIGRATION_V13, 14: _MIGRATION_V14, 15: _MIGRATION_V15, 16: _MIGRATION_V16, 17: _MIGRATION_V17,
-    18: _MIGRATION_V18, 19: _MIGRATION_V19, 20: _MIGRATION_V20,
+    18: _MIGRATION_V18, 19: _MIGRATION_V19, 20: _MIGRATION_V20, 21: _MIGRATION_V21,
+    22: _MIGRATION_V22,
 }
 SCHEMA_VERSION = max(MIGRATIONS)
 

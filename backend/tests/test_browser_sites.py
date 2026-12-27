@@ -188,6 +188,7 @@ def test_indeed_nao_coleta_data_para_evitar_abrir_a_vaga_individual(settings):
     [
         ("Engenheiro\nACME\nBelo Horizonte, MG · Há 3 dias · 95 candidaturas\nSobre a vaga", "2026-10-11T12:00:00Z"),
         ("ACME\nAnunciada novamente há 8 horas\nSobre a vaga", "2026-10-14T04:00:00Z"),
+        ("Amparo, São Paulo, Brasil · Compartilhada há 1 dia · Mais de 100 pessoas clicaram", "2026-10-13T12:00:00Z"),
         ("ACME\nPostado há 4 dias\nDescrição", "2026-10-10T12:00:00Z"),
         ("ACME\nReposted 5 days ago\nDescription", "2026-10-09T12:00:00Z"),
         ("ACME\nBelo Horizonte\nHá 1 semana", "2026-10-07T12:00:00Z"),

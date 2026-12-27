@@ -13,10 +13,11 @@ from typing import Protocol
 from .. import db
 from ..config import Settings
 from ..errors import DomainError
+from ..sources.cronometro import Cronometro
 from ..sources.errors import SourceEmpty, SourceError
 from ..sources.parada import Parada
 from ..sources.types import Job
-from . import conjuntos, duplicadas, keywords, logs, runs, scanners
+from . import cache_detalhe, conjuntos, duplicadas, keywords, logs, runs, scanners, tempos
 from .coleta import Coleta
 from .filters import Filter, normalize
 from .ocupacao import Ocupacao
@@ -75,25 +76,41 @@ def _run_source(conn, settings, source: Source, termos, flt, conjunto_id: int, r
             termos_pulados=json.dumps(sorted(pulados.items())), **coleta.contadores, **posicao,
         )
 
+    cronometro = getattr(source, "cronometro", None) or Cronometro()
+
+    def gravar_tempos() -> None:
+        tempos.gravar(conn, run_id, source.name, cronometro.drenar())
+
+    def selecionar(page: list[Job]) -> list[Job]:
+        with cronometro.medir("filtrar_gravar"):
+            return coleta.selecionar(page)
+
+    def salvar(job: Job) -> None:
+        with cronometro.medir("filtrar_gravar", job.id):
+            coleta.salvar(job)
+        gravar_tempos()  # a cada vaga, para acompanhar a execução enquanto ela roda
+
     def checkpoint(termo: int, pagina: int) -> None:
         """Próxima posição a abrir, gravada a cada página concluída: é daqui que a retomada recomeça."""
         gravar_contadores(termo_pos=termo, pagina_pos=pagina)
+        gravar_tempos()
 
     search_and_enrich = getattr(source, "search_and_enrich", None)
     try:
         if callable(search_and_enrich):
             jobs = search_and_enrich(
-                termos, coleta.selecionar, on_job=coleta.salvar, inicio=(saved["termo_pos"], saved["pagina_pos"]),
+                termos, selecionar, on_job=salvar, inicio=(saved["termo_pos"], saved["pagina_pos"]),
                 on_page=checkpoint, pulados=pulados,
             )
         else:
             jobs = source.search(termos)
             if not jobs:
                 raise SourceEmpty("A fonte não devolveu nenhuma vaga")
-            source.enrich(coleta.selecionar(jobs), on_job=coleta.salvar)
+            source.enrich(selecionar(jobs), on_job=salvar)
     finally:
         # o que já foi lido e gravado continua contado na linha da fonte, qualquer que seja o erro
         gravar_contadores()
+        gravar_tempos()
     total_lidas = saved["lidas"] + (coleta.lidas if callable(search_and_enrich) else len(jobs))
     if not total_lidas:  # na retomada, `jobs` só traz o trecho refeito; vazio de verdade é nada lido em nenhum momento
         raise SourceEmpty("A fonte não devolveu nenhuma vaga")
@@ -143,6 +160,8 @@ def execute_run(
             conjunto_id = conjunto_id or conjuntos.active_id(conn)  # as vagas vão para o conjunto cujas palavras foram lidas agora
             termos, flt = build_filter(conn, settings, conjunto_id)
             termos = db.termos_da_execucao(conn, run_id, termos)
+            cache_detalhe.expurgar(conn, settings.limites.dias_cache_descricao, now())
+            _iniciar_cronometros(sources)
             if settings.navegador.abas_paralelas and len(sources) > 1:
                 _run_sources_in_parallel(settings, run_id, sources, termos, flt, conjunto_id, now, parada)
             else:
@@ -156,6 +175,14 @@ def execute_run(
                 _warn_scanners_to_redo(conn, settings, manifest, now())
     finally:
         conn.close()
+
+
+def _iniciar_cronometros(sources: list[Source]) -> None:
+    """Todas partem do mesmo instante: `inicio_ms` é relativo à execução, não à vez de cada fonte."""
+    for source in sources:
+        cronometro = getattr(source, "cronometro", None)
+        if cronometro:
+            cronometro.iniciar()
 
 
 def _run_isolated(conn, settings, source: Source, termos, flt, conjunto_id: int, run_id: int, now, parada: Parada) -> None:

@@ -105,6 +105,16 @@ def test_navegador_progressivo_nao_rola_cards_ja_renderizados():
     assert len(pauses) == 2
 
 
+def test_navegador_progressivo_loga_o_tempo_de_rolagem_pausa_e_extracao_por_card(caplog):
+    page = ProgressivePage(["1", "2", "3"], loaded=["1"])
+    navigator = PlaywrightNavigator(page, timeout_ms=1000, monotonic=iter(range(100)).__next__)
+
+    with caplog.at_level("INFO"):
+        navigator.extract_progressive("JS", "li", lambda: None)
+
+    assert "Tempo cards: total=3 rolados=2 rolagem_s=2.0 pausa_s=2.0 extracao_s=3.0 card_max_s=3.0" in caplog.text
+
+
 def test_cada_palavra_chave_gera_uma_busca(settings):
     nav = FakeNavigator({})
     source, *_ = make_source(settings, nav)
@@ -304,7 +314,7 @@ def test_cada_painel_aberto_espera_a_pausa_de_detalhe_e_nao_a_de_rolagem(setting
     detail_pauses, scroll_pauses = [], []
     source = BrowserSource(
         PanelOnlySite(), settings, session, pause=lambda: None,
-        scroll_pause=lambda: scroll_pauses.append(1), detail_pause=lambda: detail_pauses.append(1),
+        scroll_pause=lambda: scroll_pauses.append(1), detail_interval=lambda: detail_pauses.append(1) or 0.0,
     )
     source.enrich([Job(i, f"Vaga {i}", "ACME", f"https://site/job/{i}", "curto", "fake") for i in ("1", "2", "3")])
     assert len(detail_pauses) == 3

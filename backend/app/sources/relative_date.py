@@ -27,7 +27,7 @@ def parse_relative_date(text: str, now: datetime) -> str | None:
 
 _SEGMENT_SPLIT = re.compile(r"[\n·|•]")
 _DATE_LINE = re.compile(
-    r"(?:(?:publicad[oa]|postad[oa]|anunciad[oa]|reposted|posted)\s+(?:novamente\s+)?)?(?:" + _RELATIVE.pattern + ")"
+    r"(?:(?:publicad[oa]|postad[oa]|anunciad[oa]|compartilhad[oa]|reposted|posted)\s+(?:novamente\s+)?)?(?:" + _RELATIVE.pattern + ")"
 )
 
 

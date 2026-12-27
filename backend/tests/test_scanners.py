@@ -173,6 +173,8 @@ def test_migracao_v1_para_v2_adiciona_a_coluna_e_faz_copia(conn, settings):
     conn.execute("ALTER TABLE runs DROP COLUMN sequencia_pendente")  # coluna da migração 19, que também roda neste teste
     conn.execute("ALTER TABLE runs DROP COLUMN termos")  # colunas da migração 20, que também roda neste teste
     conn.execute("ALTER TABLE run_sources DROP COLUMN termos_pulados")
+    conn.execute("DROP TABLE lidas_detalhe")  # tabela da migração 21, que também roda neste teste
+    conn.execute("DROP TABLE tempos_execucao")  # tabela da migração 22, que também roda neste teste
     conn.execute("DROP TABLE keywords")  # volta ao esquema 1 (migração 4 também roda neste teste)
     conn.execute("DROP TABLE conjuntos")
     conn.executescript(db.MIGRATIONS[1])

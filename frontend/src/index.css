@@ -36,6 +36,11 @@
 
   --pn-barra-alta: var(--pn-grafite-900);
   --pn-barra-baixa: #b8bab5;
+  /* Categorias de tempo (aba Execução), nesta ordem na barra empilhada. */
+  --pn-tempo-site: #2a78d6;
+  --pn-tempo-ritmo: #eda100;
+  --pn-tempo-processamento: #1baf7a;
+  --pn-tempo-falha: #e34948;
 
   --pn-foco: 0 0 0 2px var(--pn-branco), 0 0 0 4px oklch(0.62 0.16 150);
 }
@@ -63,6 +68,10 @@
   --pn-gupy-fg: oklch(0.86 0.07 340);
   --pn-barra-alta: var(--pn-sinal);
   --pn-barra-baixa: #4a4f56;
+  --pn-tempo-site: #3987e5;
+  --pn-tempo-ritmo: #c98500;
+  --pn-tempo-processamento: #199e70;
+  --pn-tempo-falha: #e66767;
 }
 
 @theme inline {
@@ -90,6 +99,10 @@
   --color-erro-fg: var(--pn-erro-fg);
   --color-barra-alta: var(--pn-barra-alta);
   --color-barra-baixa: var(--pn-barra-baixa);
+  --color-tempo-site: var(--pn-tempo-site);
+  --color-tempo-ritmo: var(--pn-tempo-ritmo);
+  --color-tempo-processamento: var(--pn-tempo-processamento);
+  --color-tempo-falha: var(--pn-tempo-falha);
   --color-fonte-linkedin-bg: var(--pn-linkedin-bg);
   --color-fonte-linkedin-fg: var(--pn-linkedin-fg);
   --color-fonte-indeed-bg: var(--pn-indeed-bg);

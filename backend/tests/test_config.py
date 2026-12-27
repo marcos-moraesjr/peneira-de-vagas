@@ -166,6 +166,8 @@ def test_pausa_de_detalhe_valida_minimo_e_maximo():
         ("limites", "max_paginas_por_termo", 0),
         ("api", "poll_interval_ms", 0),
         ("api", "logs_linhas", 0),
+        ("api", "meta_mediana_s", 0),
+        ("api", "meta_p90_s", 0),
         ("filtro", "trecho_max_chars", 0),
         ("filtro", "peso_titulo", -1),
         ("filtro", "peso_descricao", -1),

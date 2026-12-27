@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { apiGet, apiSend } from "./client";
-import type { Atualizacao, BrowserStatus, Config, Conjunto, DescartadasPage, Estatisticas, Health, Job, JobsPage, Keyword, KeywordType, Logs, Run, Scanner } from "./types";
+import type { Atualizacao, BrowserStatus, Config, Conjunto, DescartadasPage, Estatisticas, Tempos, Health, Job, JobsPage, Keyword, KeywordType, Logs, Run, Scanner } from "./types";
 
 export function useHealth() {
   return useQuery({ queryKey: ["health"], queryFn: () => apiGet<Health>("/api/health") });
@@ -352,6 +352,17 @@ export function useEstatisticas(runId: number | undefined, conjuntoId: number | 
     queryKey: ["estatisticas", runId ?? "todas", conjuntoId ?? "todos"],
     queryFn: () => apiGet<Estatisticas>(query ? `/api/estatisticas?${query}` : "/api/estatisticas"),
     enabled,
+    refetchInterval: live && pollMs ? pollMs : false,
+  });
+}
+
+/** Tempos por etapa de uma execução; `live` atualiza enquanto ela roda. */
+export function useTempos(runId: number | undefined, live: boolean) {
+  const pollMs = useConfig().data?.api.poll_interval_ms;
+  return useQuery({
+    queryKey: ["tempos", runId],
+    queryFn: () => apiGet<Tempos>(`/api/estatisticas/tempos?run_id=${runId}`),
+    enabled: runId !== undefined,
     refetchInterval: live && pollMs ? pollMs : false,
   });
 }

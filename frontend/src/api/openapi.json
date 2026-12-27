@@ -730,6 +730,52 @@
         }
       }
     },
+    "/api/estatisticas/tempos": {
+      "get": {
+        "summary": "Resumo Tempos",
+        "operationId": "resumo_tempos_api_estatisticas_tempos_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemposOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/descartadas": {
       "get": {
         "summary": "Listar Descartadas",
@@ -1752,6 +1798,34 @@
         ],
         "title": "BrowserOut"
       },
+      "CategoriasTempoOut": {
+        "properties": {
+          "espera_site": {
+            "type": "integer",
+            "title": "Espera Site"
+          },
+          "pausa_ritmo": {
+            "type": "integer",
+            "title": "Pausa Ritmo"
+          },
+          "processamento": {
+            "type": "integer",
+            "title": "Processamento"
+          },
+          "falha": {
+            "type": "integer",
+            "title": "Falha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espera_site",
+          "pausa_ritmo",
+          "processamento",
+          "falha"
+        ],
+        "title": "CategoriasTempoOut"
+      },
       "ConfigApi": {
         "properties": {
           "jobs_page_size": {
@@ -2385,6 +2459,133 @@
         ],
         "title": "EstatisticasOut"
       },
+      "EtapaTempoOut": {
+        "properties": {
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "vezes": {
+            "type": "integer",
+            "title": "Vezes"
+          },
+          "mediana_ms": {
+            "type": "integer",
+            "title": "Mediana Ms"
+          },
+          "total_ms": {
+            "type": "integer",
+            "title": "Total Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etapa",
+          "vezes",
+          "mediana_ms",
+          "total_ms"
+        ],
+        "title": "EtapaTempoOut"
+      },
+      "FonteTempoOut": {
+        "properties": {
+          "fonte": {
+            "type": "string",
+            "title": "Fonte"
+          },
+          "vagas": {
+            "type": "integer",
+            "title": "Vagas"
+          },
+          "mediana_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mediana Ms"
+          },
+          "p90_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 Ms"
+          },
+          "mediana_na_meta": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mediana Na Meta"
+          },
+          "p90_na_meta": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 Na Meta"
+          },
+          "duracao_ms": {
+            "type": "integer",
+            "title": "Duracao Ms"
+          },
+          "categorias": {
+            "$ref": "#/components/schemas/CategoriasTempoOut"
+          },
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/EtapaTempoOut"
+            },
+            "type": "array",
+            "title": "Etapas"
+          },
+          "vaga_a_vaga": {
+            "items": {
+              "$ref": "#/components/schemas/VagaTempoOut"
+            },
+            "type": "array",
+            "title": "Vaga A Vaga"
+          },
+          "mais_lentas": {
+            "items": {
+              "$ref": "#/components/schemas/VagaLentaOut"
+            },
+            "type": "array",
+            "title": "Mais Lentas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fonte",
+          "vagas",
+          "mediana_ms",
+          "p90_ms",
+          "mediana_na_meta",
+          "p90_na_meta",
+          "duracao_ms",
+          "categorias",
+          "etapas",
+          "vaga_a_vaga",
+          "mais_lentas"
+        ],
+        "title": "FonteTempoOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2772,6 +2973,29 @@
         ],
         "title": "MarkSeenOut"
       },
+      "PassoOut": {
+        "properties": {
+          "etapa": {
+            "type": "string",
+            "title": "Etapa"
+          },
+          "duracao_ms": {
+            "type": "integer",
+            "title": "Duracao Ms"
+          },
+          "resultado": {
+            "type": "string",
+            "title": "Resultado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etapa",
+          "duracao_ms",
+          "resultado"
+        ],
+        "title": "PassoOut"
+      },
       "RecalcularOut": {
         "properties": {
           "atualizadas": {
@@ -3119,6 +3343,98 @@
           "conjunto_ids"
         ],
         "title": "SequenciaIO"
+      },
+      "TemposOut": {
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "meta_mediana_ms": {
+            "type": "integer",
+            "title": "Meta Mediana Ms"
+          },
+          "meta_p90_ms": {
+            "type": "integer",
+            "title": "Meta P90 Ms"
+          },
+          "fontes": {
+            "items": {
+              "$ref": "#/components/schemas/FonteTempoOut"
+            },
+            "type": "array",
+            "title": "Fontes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "meta_mediana_ms",
+          "meta_p90_ms",
+          "fontes"
+        ],
+        "title": "TemposOut"
+      },
+      "VagaLentaOut": {
+        "properties": {
+          "id_da_vaga": {
+            "type": "string",
+            "title": "Id Da Vaga"
+          },
+          "total_ms": {
+            "type": "integer",
+            "title": "Total Ms"
+          },
+          "falhou": {
+            "type": "boolean",
+            "title": "Falhou"
+          },
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/PassoOut"
+            },
+            "type": "array",
+            "title": "Etapas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_da_vaga",
+          "total_ms",
+          "falhou",
+          "etapas"
+        ],
+        "title": "VagaLentaOut"
+      },
+      "VagaTempoOut": {
+        "properties": {
+          "id_da_vaga": {
+            "type": "string",
+            "title": "Id Da Vaga"
+          },
+          "total_ms": {
+            "type": "integer",
+            "title": "Total Ms"
+          },
+          "falhou": {
+            "type": "boolean",
+            "title": "Falhou"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_da_vaga",
+          "total_ms",
+          "falhou"
+        ],
+        "title": "VagaTempoOut"
       },
       "ValidationError": {
         "properties": {

@@ -4,6 +4,7 @@ Campos lidos de cada vaga (formato observado no DevTools, aba Network): id, name
 careerPageName, jobUrl. Se um deles sumir, é mudança de layout.
 """
 import re
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,7 @@ import httpx
 
 from ..config import Settings
 from ..services.search_query import platform_params
+from .cronometro import Cronometro
 from .errors import SourceLayoutChanged, SourceUnavailable
 from .parada import Parada
 from .types import Job
@@ -33,8 +35,9 @@ class GupySource:
 
     def __init__(
         self, settings: Settings, client: httpx.Client | None = None, clock: Callable[[], datetime] | None = None,
-        parada: Parada | None = None,
+        parada: Parada | None = None, monotonic: Callable[[], float] = time.monotonic,
     ):
+        self.cronometro = Cronometro(monotonic)
         self._parada = parada or Parada()
         self._settings = settings
         self._client = client
@@ -130,6 +133,10 @@ class GupySource:
                 return
 
     def _request(self, client: httpx.Client, termo: str, offset: int) -> dict:
+        with self.cronometro.medir("requisicao"):
+            return self._fetch_page(client, termo, offset)
+
+    def _fetch_page(self, client: httpx.Client, termo: str, offset: int) -> dict:
         params = {"jobName": termo, "limit": self._settings.gupy.page_size, "offset": offset}
         params.update(platform_params(self.name, self._settings))
         try:

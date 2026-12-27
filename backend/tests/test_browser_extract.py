@@ -192,3 +192,43 @@ def test_first_text_le_texto_completo_mesmo_quando_a_interface_o_limita(page):
     navigator = PlaywrightNavigator(page, timeout_ms=5000)
 
     assert "Requisitos completos" in navigator.first_text(['[data-testid="expandable-text-box"]'])
+
+
+PAINEL_INDEED = """<div class="job_seen_beacon"><a data-jk="aaa" href="#">Primeira</a></div>
+<div class="job_seen_beacon"><a data-jk="bbb" href="#">Segunda</a></div>
+<div class="simple-job-description-html">descrição da primeira vaga</div>"""
+
+
+def _painel_indeed(page, settings, job_id):
+    """Clica na vaga e devolve a condição de painel pronto, já preenchida com o ID."""
+    page.set_content(PAINEL_INDEED)
+    site, navigator = IndeedSite(settings), PlaywrightNavigator(page, timeout_ms=300)
+    assert navigator.open_detail(site.open_detail_js.replace("__JOB_ID__", json.dumps(job_id))) is True
+    return navigator, site.detail_ready_js.replace("__JOB_ID__", json.dumps(job_id))
+
+
+@pytest.mark.parametrize("troca, pronto", [
+    (None, False),  # o painel ainda é o da vaga anterior
+    ("e.remove()", False),  # painel vazio enquanto carrega (observado em 27/12/2026)
+    ("e.textContent = 'descrição da segunda'", True),  # mesmo elemento, texto novo
+    ("e.outerHTML = e.outerHTML.replace(/ data-lido=\"1\"/, '')", True),  # elemento novo, texto igual
+])
+def test_indeed_so_le_o_painel_depois_que_ele_troca_de_vaga(page, settings, troca, pronto):
+    navigator, condicao = _painel_indeed(page, settings, "bbb")
+    if troca:
+        page.evaluate(f"() => {{ const e = document.querySelector('.simple-job-description-html'); {troca}; }}")
+
+    assert navigator.wait_detail(condicao) is pronto
+
+
+def test_indeed_vaga_que_ja_abre_selecionada_nao_espera_troca(page, settings):
+    navigator, condicao = _painel_indeed(page, settings, "aaa")
+
+    assert navigator.wait_detail(condicao) is True
+
+
+def test_indeed_nova_tentativa_nao_aceita_o_painel_antigo(page, settings):
+    navigator, condicao = _painel_indeed(page, settings, "bbb")
+    navigator.open_detail(IndeedSite(settings).open_detail_js.replace("__JOB_ID__", '"bbb"'))
+
+    assert navigator.wait_detail(condicao) is False

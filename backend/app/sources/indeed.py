@@ -4,6 +4,7 @@ Cloudflare e verificações são detectados e tratados como falha da fonte; nunc
 O card não traz data de publicação; o filtro de recência é só o `fromage` da URL (efeito não confirmado)
 mais a deduplicação. A descrição completa é lida no painel da listagem, sem abrir `/viewjob`.
 """
+import json
 from urllib.parse import urlencode, urlsplit
 
 from ..config import Settings
@@ -46,14 +47,41 @@ EXTRACT_JS = """() => {
   });
 }"""
 
+DETAIL_SELECTORS = [".simple-job-description-html", "#jobDescriptionText", ".jobsearch-JobComponent-description"]
+_FIND_DETAIL = f"{json.dumps(DETAIL_SELECTORS)}.map((s) => document.querySelector(s)).find(Boolean)"
+
+# O painel não traz o ID da vaga em lugar estável, e a URL (`vjk`) muda já no clique. Antes de clicar em outra
+# vaga, a descrição na tela é marcada; a nova chega como elemento sem marca ou com texto diferente.
+# A marca só é refeita quando a vaga pedida muda, para a nova tentativa não aceitar o painel antigo.
 OPEN_DETAIL_JS = """() => {
   const jobId = __JOB_ID__;
-  const title = [...document.querySelectorAll('a[data-jk]')]
-    .find((link) => link.getAttribute('data-jk') === jobId);
+  const links = [...document.querySelectorAll('a[data-jk]')];
+  const title = links.find((link) => link.getAttribute('data-jk') === jobId);
   if (!title) return false;
+  if (window.__vagaPedida !== jobId) {
+    const panel = __FIND_DETAIL__;
+    const shown = new URL(location.href).searchParams.get('vjk') || links[0].getAttribute('data-jk');
+    window.__vagaPedida = jobId;
+    window.__descricaoAnterior = null;
+    if (panel) delete panel.dataset.lido;
+    if (panel && shown !== jobId) {
+      panel.dataset.lido = '1';
+      window.__descricaoAnterior = panel.textContent;
+    }
+  }
   title.click();
   return true;
-}"""
+}""".replace("__FIND_DETAIL__", _FIND_DETAIL)
+
+# Janela estreita: o clique leva à página da própria vaga, identificada pelo `jk` da URL.
+DETAIL_READY_JS = """() => {
+  const jobId = __JOB_ID__;
+  const panel = __FIND_DETAIL__;
+  if (!panel || !panel.textContent.trim()) return false;
+  if (location.pathname.includes('/viewjob')) return new URL(location.href).searchParams.get('jk') === jobId;
+  if (window.__vagaPedida !== jobId) return false;
+  return !panel.dataset.lido || panel.textContent !== window.__descricaoAnterior;
+}""".replace("__FIND_DETAIL__", _FIND_DETAIL)
 
 
 class IndeedSite:
@@ -62,8 +90,9 @@ class IndeedSite:
     card_selector = CARD_SELECTOR
     lazy_cards = False
     open_detail_js = OPEN_DETAIL_JS
+    detail_ready_js = DETAIL_READY_JS
     detail_navigation_fallback = False
-    detail_selectors = [".simple-job-description-html", "#jobDescriptionText", ".jobsearch-JobComponent-description"]
+    detail_selectors = DETAIL_SELECTORS
 
     def __init__(self, settings: Settings):
         self._settings = settings

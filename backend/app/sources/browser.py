@@ -3,15 +3,17 @@ detecção de bloqueio e leitura da lista. Nada aqui tenta contornar bloqueio: a
 """
 import logging
 import json
+import sys
 import time
-from collections.abc import Callable
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Protocol
 
 
 from ..config import Settings
+from .cronometro import Cronometro
 from .errors import (
     BrowserClosed, PageReadError, SourceBlocked, SourceLayoutChanged, SourceRateLimited, SourceUnavailable,
 )
@@ -62,10 +64,13 @@ class BrowserSource:
         scroll_pause: Callable[[], None],
         gate: VerificationGate | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-        detail_pause: Callable[[], None] | None = None,
+        detail_interval: Callable[[], float] = lambda: 0.0,
         sleep: Callable[[float], None] = time.sleep,
         parada: Parada | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
     ):
+        self._monotonic = monotonic
+        self.cronometro = Cronometro(monotonic)
         self._parada = parada or Parada()
         self._sleep = sleep
         self._site = site
@@ -73,14 +78,15 @@ class BrowserSource:
         self._session = session
         self._pause = pause
         self._scroll_pause = scroll_pause
-        self._detail_pause = detail_pause or scroll_pause
+        self._detail_interval = detail_interval
+        self._clique_liberado: tuple[float, str] | None = None  # (instante, vaga do último clique)
         self._gate = gate
         self._clock = clock
         self.name = site.name
 
     def search(self, termos: list[str]) -> list[Job]:
         found: dict[str, Job] = {}
-        with self._session() as navigator:
+        with self._conectar() as navigator:
             self._search_terms(navigator, termos, found)
         return list(found.values())
 
@@ -110,7 +116,7 @@ class BrowserSource:
             if on_job:
                 on_job(job)
 
-        with self._session() as navigator:
+        with self._conectar() as navigator:
             self._search_terms(navigator, termos, found, select_jobs, deliver, inicio, on_page, pulados)
         self._warn_missing_publication(enriched)
         return list(found.values())
@@ -123,10 +129,24 @@ class BrowserSource:
             return jobs
         max_chars = self._settings.filtro.trecho_max_chars
         enriched = []
-        with self._session() as navigator:
+        with self._conectar() as navigator:
             enriched.extend(self._enrich_jobs(navigator, jobs, max_chars, on_job))
         self._warn_missing_publication(enriched)
         return enriched
+
+    @contextmanager
+    def _conectar(self) -> Iterator[Navigator]:
+        """Abre a sessão medindo só a conexão, não o que se faz dentro dela."""
+        sessao = self._session()
+        with self.cronometro.medir("conexao"):
+            navigator = sessao.__enter__()
+        try:
+            yield navigator
+        except BaseException:
+            if not sessao.__exit__(*sys.exc_info()):
+                raise
+        else:
+            sessao.__exit__(None, None, None)
 
     def _warn_missing_publication(self, jobs: list[Job]) -> None:
         """Registra quando a fonte abriu detalhes mas não encontrou suas datas."""
@@ -154,7 +174,10 @@ class BrowserSource:
         for job in jobs:
             self._parada.checar()
             try:
+                self._wait_interval()
+                inicio = self._monotonic()
                 left_list = self._open_job_detail(navigator, job, left_list)
+                aberta = self._monotonic()
                 detailed = self._read_detail(navigator, job, max_chars)
             except (SourceLayoutChanged, PageReadError) as error:
                 # uma vaga isolada (removida, isca, painel lento) não derruba a fonte: pula e segue; sem gravar,
@@ -166,6 +189,10 @@ class BrowserSource:
                 log.warning("Fonte %s: vaga %s pulada (%s)", self.name, job.id, error.detalhe)
                 continue
             failures = 0
+            log.info(
+                "Tempo vaga: fonte=%s id=%s abrir_s=%.1f ler_s=%.1f",
+                self.name, job.id, aberta - inicio, self._monotonic() - aberta,
+            )
             enriched.append(detailed)
             if on_job:
                 on_job(detailed)
@@ -175,30 +202,50 @@ class BrowserSource:
 
     def _read_detail(self, navigator: Navigator, job: Job, max_chars: int) -> Job:
         """Lê a descrição (expandida, se o site pedir) da vaga já aberta."""
-        expand_detail = getattr(self._site, "expand_detail_js", None)
-        if expand_detail:
-            navigator.expand_detail(expand_detail)
-        text = " ".join(navigator.first_text(self._site.detail_selectors).split())[:max_chars]
+        with self.cronometro.medir("ler_descricao", job.id):
+            expand_detail = getattr(self._site, "expand_detail_js", None)
+            if expand_detail:
+                navigator.expand_detail(expand_detail)
+            text = " ".join(navigator.first_text(self._site.detail_selectors).split())[:max_chars]
         return self._with_detail(navigator, job, text)
 
     def _open_job_detail(self, navigator: Navigator, job: Job, left_list: bool = False) -> bool:
         """Abre o painel da lista ou, se a fonte permite, a URL; True = a aba saiu da lista (próximas vão ao link)."""
         open_detail = getattr(self._site, "open_detail_js", None)
         if not open_detail or left_list:
-            self._open_checked(navigator, job.link, "detalhe")
+            self._open_checked(navigator, job.link, "detalhe", job.id)
             return True
         tentativas = self._settings.navegador.max_tentativas_painel
         for attempt in range(tentativas):
-            if self._show_panel(navigator, open_detail, job.id):
-                self._detail_pause()
+            intervalo, clique = self._detail_interval(), self._monotonic()
+            with self.cronometro.medir("abrir_painel", job.id) as tempo:
+                abriu = self._show_panel(navigator, open_detail, job.id)
+                if not abriu:
+                    tempo.resultado = "nova_tentativa" if attempt + 1 < tentativas else "falha"
+            if abriu:
+                self._clique_liberado = (clique + intervalo, job.id)
                 return False
             if attempt + 1 < tentativas:
                 log.warning("Painel da vaga %s em %s não abriu; nova tentativa %d/%d", job.id, self.name, attempt + 2, tentativas)
-                self._sleep(self._settings.navegador.intervalo_tentativa_painel_s)
+                with self.cronometro.medir("espera_retentativa", job.id):
+                    self._sleep(self._settings.navegador.intervalo_tentativa_painel_s)
         if not getattr(self._site, "detail_navigation_fallback", True):
             raise SourceLayoutChanged(f"Não abriu o painel da vaga {job.id} em {self.name} após {tentativas} tentativa(s)")
-        self._open_checked(navigator, job.link, "detalhe")
+        self._open_checked(navigator, job.link, "detalhe", job.id)
         return True
+
+    def _wait_interval(self) -> None:
+        """O ritmo é o intervalo entre cliques: carregar o painel, ler e gravar já contam nele.
+
+        Chamado antes da próxima ação no site (clique ou página)."""
+        if self._clique_liberado is None:
+            return
+        liberado_em, job_id = self._clique_liberado
+        self._clique_liberado = None
+        restante = liberado_em - self._monotonic()
+        if restante > 0:
+            with self.cronometro.medir("pausa_ritmo", job_id):
+                self._sleep(restante)
 
     def _show_panel(self, navigator: Navigator, open_detail: str, job_id: str) -> bool:
         """Clica no card e, quando o site sabe dizer de quem é o painel, espera o desta vaga."""
@@ -213,7 +260,8 @@ class BrowserSource:
         changes = {"trecho": text} if text else {}
         selectors = getattr(self._site, "published_selectors", [])
         if selectors:
-            published = self._published_at(navigator, selectors)
+            with self.cronometro.medir("ler_data", job.id):
+                published = self._published_at(navigator, selectors)
             if published:
                 changes["publicada_em"] = published
         return replace(job, **changes) if changes else job
@@ -266,7 +314,7 @@ class BrowserSource:
                     raise
                 log.warning("Fonte %s: termo %r pulado (%s); seguindo com o próximo", self.name, termos[index], error.detalhe)
                 pulados[index] = reached[0]
-                self._pause()
+                self._pausar_pagina()
             else:
                 failures = 0
                 pulados.pop(index, None)
@@ -293,8 +341,15 @@ class BrowserSource:
         for page_number in range(first_page, max_pages):
             self._parada.checar()
             start = page_number * self._site.page_size
+            antes = self._monotonic()
             self._open_checked(navigator, self._site.search_url(termo, start), "busca")
-            raws = self._read_cards(navigator)
+            aberta = self._monotonic()
+            with self.cronometro.medir("ler_cards"):
+                raws = self._read_cards(navigator)
+            log.info(
+                "Tempo pagina: fonte=%s termo=%r inicio=%d busca_s=%.1f cards_s=%.1f",
+                self.name, termo, start, aberta - antes, self._monotonic() - aberta,
+            )
             if not raws:
                 self._check_layout(navigator, start)
                 return
@@ -319,17 +374,21 @@ class BrowserSource:
             return navigator.extract_progressive(self._site.extract_js, self._site.card_selector, self._scroll_pause)
         return navigator.extract(self._site.extract_js)
 
-    def _open_checked(self, navigator: Navigator, url: str, etapa: str = "abertura") -> None:
+    def _open_checked(
+        self, navigator: Navigator, url: str, etapa: str = "abertura", id_da_vaga: str | None = None
+    ) -> None:
         """Abre a página; se bloqueada, espera o usuário concluir a verificação à mão e reabre **a mesma página**
         (a busca segue de onde parou). Sem portão, sem confirmação ou com o prazo esgotado, a fonte para."""
+        self._wait_interval()
         try:
-            navigator.open(url)
+            with self.cronometro.medir("abrir_painel" if id_da_vaga else "abrir_busca", id_da_vaga):
+                navigator.open(url)
         except SourceUnavailable as error:
             raise type(error)(
                 f"Fonte {self.name}: falha na etapa {etapa}: {error.detalhe}",
                 motivo=error.motivo,
             ) from error
-        self._pause()
+        self._pausar_pagina(id_da_vaga)
         while True:
             try:
                 self._check_block(navigator)
@@ -340,6 +399,10 @@ class BrowserSource:
                     raise
             self._parada.checar()
             self._reopen_after_verification(navigator, url)
+            self._pausar_pagina(id_da_vaga)
+
+    def _pausar_pagina(self, id_da_vaga: str | None = None) -> None:
+        with self.cronometro.medir("pausa_pagina", id_da_vaga):
             self._pause()
 
     def _reopen_after_verification(self, navigator: Navigator, url: str) -> None:

@@ -178,6 +178,10 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.12.3 | 2026-12-27 | Erro do Playwright na leitura vira erro da fonte: a descrição ilegível pula só a vaga (antes: a fonte inteira caía em `erro_interno`); aba ou Chrome fechado é `cdp_indisponivel` e encerra a fonte na hora. Mesma extração |
 | 1.13.0 | 2026-12-27 | Interromper: o pedido é checado entre termos, páginas e vagas e encerra a pausa humana; a fonte falha como `interrompida`, retomável. Mesma extração |
 | 1.14.0 | 2026-12-27 | Termo pulado por erro transitório fica pendente e é refeito na retomada. Mesma extração |
+| 1.15.0 | 2026-12-27 | Intervalo entre cliques em vaga (o carregamento do painel conta nele), vaga já lida não é reaberta e log de tempo por vaga e página. Mesma extração |
+| 1.16.0 | 2026-12-27 | Cronometra cada etapa da busca (`tempos_execucao`). Mesma extração |
+| 1.17.0 | 2026-12-27 | Ler e gravar contam no intervalo entre cliques em vaga; a espera fica antes do próximo clique ou página. Mesma extração |
+| 1.17.1 | 2026-12-27 | Data "Compartilhada há N…" passa a ser lida (antes a vaga ficava sem data); tempo de rolagem, pausa e extração dos cards no log. Observado no DOM real |
 
 ### Indeed
 
@@ -199,6 +203,10 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.13.2 | 2026-12-27 | Erro do Playwright na leitura vira erro da fonte: a descrição ilegível pula só a vaga (antes: a fonte inteira caía em `erro_interno`); aba ou Chrome fechado é `cdp_indisponivel` e encerra a fonte na hora. Mesma extração |
 | 1.14.0 | 2026-12-27 | Interromper: o pedido é checado entre termos, páginas e vagas e encerra a pausa humana; a fonte falha como `interrompida`, retomável. Mesma extração |
 | 1.15.0 | 2026-12-27 | Termo pulado por erro transitório fica pendente e é refeito na retomada. Mesma extração |
+| 1.16.0 | 2026-12-27 | Intervalo entre cliques em vaga (o carregamento do painel conta nele), vaga já lida não é reaberta e log de tempo por vaga e página. Mesma extração |
+| 1.17.0 | 2026-12-27 | Só lê a descrição depois que o painel troca de vaga (antes podia gravar a da anterior) |
+| 1.18.0 | 2026-12-27 | Cronometra cada etapa da busca (`tempos_execucao`). Mesma extração |
+| 1.19.0 | 2026-12-27 | Ler e gravar contam no intervalo entre cliques em vaga; a espera fica antes do próximo clique ou página. Mesma extração |
 
 ### Gupy
 
@@ -215,6 +223,7 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.7.0 | 2026-10-19 | Entrega as vagas página a página (`search_and_enrich`) e retoma de `inicio` (termo, página), avisando `on_page`; mesmos parâmetros e endpoint |
 | 1.8.0 | 2026-12-27 | Interromper: o pedido é checado entre termos, páginas e vagas; a fonte falha como `interrompida`, retomável. Mesma leitura da API |
 | 1.9.0 | 2026-12-27 | Contrato comum de retomada recebe `pulados`, sem uso: a Gupy não pula termo. Mesma leitura da API |
+| 1.10.0 | 2026-12-27 | Cronometra cada requisição (`tempos_execucao`). Mesma leitura da API |
 
 A fonte **Google** (0.1.0–0.3.0, seletores nunca observados) foi removida em 15/10/2026 a pedido do usuário:
 código, `[google]` da config, amostras e testes apagados; execuções antigas com `fonte = google` seguem no banco.

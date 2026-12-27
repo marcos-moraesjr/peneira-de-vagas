@@ -246,6 +246,57 @@ class EstatisticasOut(BaseModel):
     execucoes_sem_dados: int
 
 
+class PassoOut(BaseModel):
+    etapa: str
+    duracao_ms: int
+    resultado: str
+
+
+class VagaTempoOut(BaseModel):
+    id_da_vaga: str
+    total_ms: int
+    falhou: bool
+
+
+class VagaLentaOut(VagaTempoOut):
+    etapas: list[PassoOut]
+
+
+class EtapaTempoOut(BaseModel):
+    etapa: str
+    vezes: int
+    mediana_ms: int
+    total_ms: int
+
+
+class CategoriasTempoOut(BaseModel):
+    espera_site: int
+    pausa_ritmo: int
+    processamento: int
+    falha: int
+
+
+class FonteTempoOut(BaseModel):
+    fonte: str
+    vagas: int
+    mediana_ms: int | None
+    p90_ms: int | None
+    mediana_na_meta: bool | None
+    p90_na_meta: bool | None
+    duracao_ms: int
+    categorias: CategoriasTempoOut
+    etapas: list[EtapaTempoOut]
+    vaga_a_vaga: list[VagaTempoOut]
+    mais_lentas: list[VagaLentaOut]
+
+
+class TemposOut(BaseModel):
+    run_id: int | None
+    meta_mediana_ms: int
+    meta_p90_ms: int
+    fontes: list[FonteTempoOut]
+
+
 class DescartadaOut(BaseModel):
     id: int
     conjunto_id: int

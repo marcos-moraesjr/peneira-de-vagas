@@ -19,4 +19,6 @@ export type Logs = Schemas["LogsOut"];
 export type BrowserStatus = Schemas["BrowserOut"];
 export type Estatisticas = Schemas["EstatisticasOut"];
 export type Contadores = Schemas["ContadoresOut"];
+export type Tempos = Schemas["TemposOut"];
+export type FonteTempos = Schemas["FonteTempoOut"];
 export type DescartadasPage = Schemas["DescartadasPage"];

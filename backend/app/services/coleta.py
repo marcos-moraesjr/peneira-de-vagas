@@ -4,7 +4,7 @@ import sqlite3
 from .. import db
 from ..config import Settings
 from ..sources.types import Job
-from . import cemiterio
+from . import cache_detalhe, cemiterio
 from .filters import Filter
 from .triagem import Triagem, triar_detalhe, triar_lista
 
@@ -28,6 +28,7 @@ class Coleta:
         linha = conn.execute(f"SELECT {', '.join(CONTADORES)} FROM run_sources WHERE run_id=? AND fonte=?", (run_id, fonte)).fetchone()
         self.contadores = {nome: linha[nome] or 0 for nome in CONTADORES}
         self.lidas = 0
+        self._cards: dict[str, str] = {}  # trecho do card por id, para saber se o detalhe trouxe a descrição
 
     def selecionar(self, page: list[Job]) -> list[Job]:
         """Deduplicação e triagem da página antes de abrir os detalhes."""
@@ -40,11 +41,31 @@ class Coleta:
             return unknown
         triagem = triar_lista(unknown, self._flt, self._settings)
         self._descartar(triagem, parcial=True)
-        return triagem.aprovadas
+        return self._separar_nao_lidas(triagem.aprovadas)
+
+    def _separar_nao_lidas(self, jobs: list[Job]) -> list[Job]:
+        """Avalia na hora as vagas já lidas e devolve só as que precisam abrir a página."""
+        if not self._abre_pagina:
+            return jobs
+        nao_lidas = []
+        for job in jobs:
+            lida = cache_detalhe.completar(self._conn, job)
+            if lida:
+                self._avaliar(lida)
+                continue
+            self._cards[job.id] = job.trecho
+            nao_lidas.append(job)
+        return nao_lidas
 
     def salvar(self, job: Job) -> None:
         """Avalia a vaga com o detalhe e grava assim que ele é lido, para aparecer na lista antes de a fonte terminar."""
         self.contadores["abertas"] += int(self._abre_pagina)
+        # sem descrição (só o texto do card) a página é reaberta na próxima vez
+        if self._abre_pagina and job.trecho != self._cards.get(job.id):
+            cache_detalhe.guardar(self._conn, job, self._agora)
+        self._avaliar(job)
+
+    def _avaliar(self, job: Job) -> None:
         triagem = triar_detalhe([job], self._flt, self._settings) if self._filtrar else Triagem(aprovadas=[job])
         self._descartar(triagem, parcial=False)
         self.contadores["aprovadas"] += len(triagem.aprovadas)

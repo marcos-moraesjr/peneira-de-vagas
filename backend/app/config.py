@@ -62,6 +62,7 @@ class Filtro:
 @dataclass(frozen=True)
 class Limites:
     max_paginas_por_termo: int
+    dias_cache_descricao: int
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,8 @@ class Api:
     runs_history_limit: int
     poll_interval_ms: int
     logs_linhas: int
+    meta_mediana_s: float
+    meta_p90_s: float
 
 
 @dataclass(frozen=True)
@@ -205,7 +208,10 @@ def validate(settings: Settings) -> None:
         "min_palavras_exclusao": settings.filtro.min_palavras_exclusao,
         "poll_interval_ms": settings.api.poll_interval_ms,
         "logs_linhas": settings.api.logs_linhas,
+        "meta_mediana_s": settings.api.meta_mediana_s,
+        "meta_p90_s": settings.api.meta_p90_s,
         "max_paginas_por_termo": settings.limites.max_paginas_por_termo,
+        "dias_cache_descricao": settings.limites.dias_cache_descricao,
         "jobs_page_size": settings.api.jobs_page_size,
         "gupy.page_size": settings.gupy.page_size,
         "max_tentativas_abertura": settings.navegador.max_tentativas_abertura,

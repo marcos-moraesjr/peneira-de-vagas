@@ -57,7 +57,9 @@ def _page_errors():
 
 
 class PlaywrightNavigator:
-    def __init__(self, page, timeout_ms: int, max_tentativas_abertura: int = 1):
+    def __init__(self, page, timeout_ms: int, max_tentativas_abertura: int = 1,
+                 monotonic: Callable[[], float] = time.monotonic):
+        self._monotonic = monotonic
         self._page = page
         self._timeout_ms = timeout_ms
         self._max_tentativas_abertura = max_tentativas_abertura
@@ -120,16 +122,32 @@ class PlaywrightNavigator:
 
         # Muitos cards do LinkedIn já vêm completos no primeiro DOM. Evita
         # rolagem e pausa nesses cards, mantendo a rolagem dos lazy cards.
-        merge(self._page.evaluate(js))
-        for index in range(cards.count()):
+        def read() -> None:
+            merge(self._page.evaluate(js))
+
+        inicio = self._monotonic()
+        read()
+        extracao_s = self._monotonic() - inicio
+        tempos = []  # por card rolado: (rolagem, pausa, extração)
+        total = cards.count()
+        for index in range(total):
             card = cards.nth(index)
             card_id = card.get_attribute("data-occludable-job-id") or (card.get_attribute("componentkey") or "").rsplit("-", 1)[-1]
             if card_id and merged.get(card_id, {}).get("title"):
                 continue
-            card.scroll_into_view_if_needed(timeout=self._timeout_ms)
-            pause()
-            merge(self._page.evaluate(js))
+            tempos.append(self._reveal_card(card, pause, read))
+        _log_card_times(total, extracao_s, tempos)
         return list(merged.values())
+
+    def _reveal_card(self, card, pause: Callable[[], None], read: Callable[[], None]) -> tuple[float, float, float]:
+        """Rola até o card, pausa e relê; devolve os segundos de cada passo."""
+        antes = self._monotonic()
+        card.scroll_into_view_if_needed(timeout=self._timeout_ms)
+        rolado = self._monotonic()
+        pause()
+        pausado = self._monotonic()
+        read()
+        return rolado - antes, pausado - rolado, self._monotonic() - pausado
 
     @_page_errors()
     def first_text(self, selectors: list[str]) -> str:
@@ -166,6 +184,14 @@ class PlaywrightNavigator:
         if opened:
             self._page.wait_for_timeout(250)
         return opened
+
+
+def _log_card_times(total: int, leitura_inicial_s: float, tempos: list[tuple[float, float, float]]) -> None:
+    log.info(
+        "Tempo cards: total=%d rolados=%d rolagem_s=%.1f pausa_s=%.1f extracao_s=%.1f card_max_s=%.1f",
+        total, len(tempos), sum(t[0] for t in tempos), sum(t[1] for t in tempos),
+        leitura_inicial_s + sum(t[2] for t in tempos), max(map(sum, tempos), default=0.0),
+    )
 
 
 def make_pause(minimum_s: float, maximum_s: float, sleep: Callable[[float], None] = time.sleep) -> Callable[[], None]:

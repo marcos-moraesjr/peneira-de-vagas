@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 
 from ..config import Settings
 from ..deps import get_conn, get_settings, get_now
-from ..schemas import DescartadasPage, EstatisticasOut, JobOut
-from ..services import cemiterio, estatisticas, jobs
+from ..schemas import DescartadasPage, EstatisticasOut, JobOut, TemposOut
+from ..services import cemiterio, estatisticas, jobs, tempos
 
 router = APIRouter()
 
@@ -13,6 +13,13 @@ router = APIRouter()
 @router.get("/estatisticas", response_model=EstatisticasOut)
 def resumo(run_id: int | None = None, conjunto_id: int | None = None, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
     return estatisticas.resumo(conn, run_id, conjunto_id)
+
+
+@router.get("/estatisticas/tempos", response_model=TemposOut)
+def resumo_tempos(
+    run_id: int | None = None, conn: sqlite3.Connection = Depends(get_conn), settings: Settings = Depends(get_settings)
+) -> dict:
+    return tempos.resumo(conn, run_id, settings.api.meta_mediana_s, settings.api.meta_p90_s)
 
 
 @router.get("/descartadas", response_model=DescartadasPage)

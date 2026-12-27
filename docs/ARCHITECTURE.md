@@ -45,7 +45,7 @@ Front (React/Vite) ──fetch + tipos OpenAPI──▶ API (FastAPI) ──sqli
 3. A fonte aplica a busca (palavra-chave + últimas 24h), lê a lista e devolve vagas no formato único.
 4. **Triagem pela lista** (título e trecho do card): só exclusões, localidade e modalidade descartam. A pontuação **não** corta aqui.
 5. Navegador: a página de **detalhe** é aberta para todas as vagas que passaram na triagem e ainda são desconhecidas `(fonte, id_da_vaga)`.
-6. `filters` pontua com o detalhe (exclusões, `busca` + `ranking`, limiar) e `db` insere as aprovadas; essas são as **novas** (`visto=0`). Vaga reprovada só no detalhe não é gravada (e, por isso, tem a página aberta de novo na próxima execução).
+6. `filters` pontua com o detalhe (exclusões, `busca` + `ranking`, limiar) e `db` insere as aprovadas; essas são as **novas** (`visto=0`). Vaga reprovada só no detalhe não é gravada, mas a descrição lida fica em `lidas_detalhe`: nas execuções e nos conjuntos seguintes ela é reavaliada sem reabrir a página (antes: a página era aberta de novo a cada execução).
 7. Ao fim, `run_sources` recebe lidas/aprovadas/novas e `runs` vira `concluida`.
 8. O front consulta `GET /api/runs/ativa` e o histórico em polling enquanto há busca ativa; ao concluir, recarrega as vagas. Andamento, verificação e Interromper usam a ativa, não a execução de maior id.
 9. Cada execução grava a versão do scanner de cada fonte (`scanners.toml`); ao fim, se algum scanner atingiu o limite de falhas de quebra, registra aviso `refazer` no log (a tela mostra o alerta; ver `SCANNERS.md`).
@@ -99,6 +99,7 @@ Tudo sob `/api`, JSON, só em `127.0.0.1`. Erros: `422` (entrada inválida), `40
 | `POST /api/verificacao/{fonte}/confirmar` | botão **Já concluí a verificação**: libera a fonte, que reabre a página que bloqueou e segue a busca de onde parou; `204`; `409` se a fonte não está esperando. |
 | `GET /api/browser` · `POST /api/browser/open` | se o Chrome dedicado está aberto (sonda CDP) · abre-o com perfil próprio e porta só local (`ja_aberto` se já estava); 422 se o Chrome não for achado em `chrome_paths` |
 | `GET /api/atualizacao` | `{estado, instalada, disponivel, comando}`: há Release mais nova no GitHub? `estado` ∈ `disponivel` (traz as três versões e o `comando`, `peneira atualizar`), `atualizado`, `desenvolvimento` (sem `versao.txt`: nunca consulta), `desligado` (`[atualizacao] verificar = false`: nunca consulta) e `indisponivel` (sem rede, limite de taxa, resposta inesperada: a tela só não mostra o aviso, sem erro). A tela chama uma vez por sessão |
+| `GET /api/estatisticas/tempos?run_id=` | tempos por fonte de uma execução (`404` se não existe; sem `run_id`, a última com tempos): mediana, p90, metas, categorias, etapas, vaga a vaga e as 10 mais lentas |
 | `GET /api/logs?execucao_id=` | `{arquivo, linhas}`: as últimas `[api] logs_linhas` linhas de `logs/peneira-de-vagas.log` ou, com `execucao_id`, de `logs/execucoes/execucao-<id>.log` (mais recentes por último; `linhas` vazia se o arquivo não existe). A aba **Logs** a chama ao abrir, ao trocar o seletor **Log de** (geral ou uma execução) e no botão **Atualizar** |
 | `DELETE /api/logs` | botão **Limpar logs** (com confirmação): esvazia o log geral e apaga os logs de todas as execuções; `{execucoes_removidas}` |
 | `GET /api/scanners` | versão e estado (`ok`/`atencao`/`refazer`) de cada scanner; em `refazer`, traz a `instrucao` pronta para o Claude (`SCANNERS.md`) |
@@ -119,7 +120,7 @@ Ajustar aqui ao criar cada diretório.
 | --- | --- |
 | `backend/app/main.py` | `create_app()`: rotas sob `/api`, lifespan, tradução de erros, build estático em `/`; caminho de aba sem arquivo (`/como-usar`, `/busca`, `/vagas`, `/execucoes`, `/config`) devolve o `index.html`, para a URL da aba funcionar ao recarregar; `/api/*` e arquivo com extensão inexistente seguem 404 |
 | `backend/app/routes/` | rotas finas: `health`, `runs`, `jobs`, `estatisticas` (inclui o cemitério), `keywords`, `conjuntos`, `config`, `logs` (com `services/logs.py`: `ultimas_linhas`, `ARQUIVO_LOG`) |
-| `backend/app/services/` | `run_service` (orquestra uma execução, trava de execução única), `ocupacao` (busca ativa em memória), `jobs` (consulta, marcação e recálculo de pontuação), `keywords` (CRUD no conjunto ativo, normalização, seed), `conjuntos` (criar, copiar, renomear, ativar, remover), `filters` (normalização, pontuação, exclusões), `triagem` (aprovadas e descartes por motivo), `coleta` (grava e conta por fonte; a Gupy não conta páginas abertas), `cemiterio`, `estatisticas` |
+| `backend/app/services/` | `run_service` (orquestra uma execução, trava de execução única), `ocupacao` (busca ativa em memória), `jobs` (consulta, marcação e recálculo de pontuação), `keywords` (CRUD no conjunto ativo, normalização, seed), `conjuntos` (criar, copiar, renomear, ativar, remover), `filters` (normalização, pontuação, exclusões), `triagem` (aprovadas e descartes por motivo), `coleta` (grava e conta por fonte; a Gupy não conta páginas abertas), `cemiterio`, `estatisticas`, `tempos` (grava e resume os tempos por etapa), `cache_detalhe` (`lidas_detalhe`) |
 | `backend/app/services/runs.py` | consulta de execuções e resultado por fonte |
 | `backend/app/sources/` | `verification.py` (`VerificationGate`: espera/confirmação da verificação manual), `gupy.py` (httpx), `browser.py` (`BrowserSource`: fluxo, ritmo, bloqueio), `navigator.py` (`PlaywrightNavigator`, `playwright_session`: CDP e tradução de erros do Playwright), `linkedin.py` e `indeed.py` (adaptadores de site), `registry.py` (`build_sources`: LinkedIn → Indeed → Gupy), `types.py` (`Job`), `errors.py` (`SourceBlocked`, `SourceLayoutChanged`, `SourceEmpty`, `SourceUnavailable`, `BrowserClosed`, `PageReadError`) |
 | `backend/app/schemas.py` | contratos Pydantic de toda a API |
@@ -184,6 +185,21 @@ bloqueio, detalhe), extraído porque há dois casos reais; cada site fornece um 
 `IndeedSite`: URL de busca, `classify`, JS de extração, seletores de detalhe, `to_job`). O navegador real é
 isolado em `PlaywrightNavigator`, o que permite testar o fluxo com um navegador simulado.
 
+**Tempos por etapa:** cada fonte tem um `Cronometro` (`sources/cronometro.py`). `services/run_service.py` mede
+`filtrar_gravar` e grava (`services/tempos.py`) a cada vaga, a cada página e ao fim da fonte. Etapas:
+`conexao`, `abrir_busca`, `pausa_pagina`, `ler_cards`, `abrir_painel` (painel ou link), `pausa_ritmo`,
+`espera_retentativa`, `ler_descricao`, `ler_data`, `filtrar_gravar`; na Gupy, `requisicao`. A espera da
+verificação manual não é medida.
+
+**Resumo dos tempos** (`services/tempos.py`):
+- Vaga aberta é a que tem etapa além de `filtrar_gravar`; o tempo dela soma todas as suas etapas.
+- O p90 usa o posto mais próximo.
+- Categorias: espera do site (`conexao`, `abrir_busca`, `abrir_painel`, `requisicao`), pausa de ritmo
+  (`pausa_pagina`, `pausa_ritmo`), processamento (`ler_*`, `filtrar_gravar`) e falha.
+- Conta como falha a `espera_retentativa` e toda etapa com resultado diferente de `ok`.
+- A duração da fonte soma os trechos; o tempo parado antes de uma retomada não conta.
+- A tela **Estatísticas** tem as sub-abas **Geral** e **Execução**. A segunda exibe este resumo, sem recalcular, uma fonte por vez (seletor **Fonte**).
+
 ### Gupy
 
 - `GET https://portal.gupy.io/api/job-search/jobs?jobName=&limit=&offset=` (+ `workplaceType` se a modalidade
@@ -222,7 +238,7 @@ isolado em `PlaywrightNavigator`, o que permite testar o fluxo com um navegador 
   `span[title]`), `[data-testid="company-name"]`, `[data-testid="text-location"]` (local), itens `li` do card (trecho). Classes com hash não são usadas.
 - "Anunciada novamente há N horas" no LinkedIn = vaga repostada; quem decide se é nova é o SQLite.
 - O banner de cookies do Indeed não bloqueia a leitura; escolha uma opção uma vez, à mão, no Chrome dedicado.
-- Pausas variáveis entre ações (e curtas ao rolar); uma aba por vez.
+- Pausas variáveis entre ações (e curtas ao rolar); uma aba por vez. Entre cliques em vagas vale um intervalo sorteado, que já conta o carregamento do painel (antes: a pausa começava com o painel pronto). Cada vaga e cada página registram o tempo gasto no log.
 - Tela de login, CAPTCHA/verificação, página Cloudflare ou seletor ausente → exceção da fonte; **sem retentativa de contorno**. Um `goto` abortado pelo navegador (`ERR_ABORTED`) é repetido até `[navegador] max_tentativas_abertura` (padrão 3). A abertura do painel da vaga é repetida até `[navegador] max_tentativas_painel` (padrão 3), com as pausas humanas configuradas; ao atingir o limite, falha como `seletor_nao_encontrado` (fonte sem reserva, Indeed) ou abre a URL da vaga (LinkedIn). Depois de abrir uma URL, a aba saiu da lista: as vagas seguintes da mesma página vão direto à URL, sem tentar o painel (antes: cada uma esgotava as tentativas e os intervalos). A retomada manual executa apenas as fontes que falharam; ao reler a listagem, a deduplicação não reabre os detalhes das vagas já gravadas. `ERR_HTTP_RESPONSE_CODE_FAILURE` é encerrado de imediato e o detalhe registra o status HTTP recebido, quando o Chromium o expõe. **Tolerância por termo**: timeout, 5xx e `ERR_ABORTED` esgotado em um termo pulam só esse termo (refeito se a fonte for retomada) e a busca segue com o próximo; `[navegador] max_falhas_termo_seguidas` falhas seguidas, ou nenhuma vaga achada com termo pulado, encerram a fonte. HTTP 401/403/429 (`SourceRateLimited`) encerra a fonte na hora, sem repetir e sem pular para outro termo (regra do AI_GUIDELINES §5). Em qualquer falha, `lidas`/`aprovadas`/`novas` do que já foi gravado ficam na linha da fonte. Antes: o primeiro erro de abertura encerrava a fonte e zerava os contadores. **Tolerância por vaga**: se o painel/detalhe de uma vaga não abre (após `max_tentativas_painel`), só ela é pulada (não é gravada e volta na próxima execução); `[navegador] max_falhas_detalhe_seguidas` falhas seguidas, ou nenhuma vaga detalhada, falham a fonte como `seletor_nao_encontrado`. Antes: uma vaga isolada encerrava a fonte. No LinkedIn, a página pública deslogada (linhas "Cadastre-se agora"/"Join now", sem redirecionar) também é `login` (antes: caía em `seletor_nao_encontrado`).
 - Falhas de abertura registram no detalhe da fonte a plataforma, a etapa (`busca`/`detalhe`), a URL, o número de tentativas e o erro original do Playwright; o front exibe esse detalhe no botão **Ver detalhes**.
 - **Bloqueio: a fonte espera o usuário** (`VerificationGate`, `[navegador] espera_verificacao_s`). A aba fica aberta, a tela mostra o aviso com o botão **Já concluí a verificação** e, ao confirmar, a fonte reabre a página que bloqueou e segue de onde parou (o que já foi lido é mantido). Se a reabertura falhar (o site ainda redireciona após a verificação e o `goto` é abortado), aplica `[navegador] max_tentativas_abertura` após as pausas; atingido o limite, `http_erro`. Antes: a primeira falha na reabertura encerrava a fonte. Se o bloqueio persistir, volta a esperar; sem confirmação no prazo, ou sem portão, vale o comportamento abaixo. Antes: o bloqueio encerrava a fonte na hora. Nada é resolvido ou contornado pelo programa.
@@ -262,6 +278,8 @@ antes de qualquer mudança de esquema.
 | `sequencia_conjuntos` (esquema v14) | `posicao` PK, `conjunto_id` FK único (`ON DELETE CASCADE`) | ordem salva da sequência de buscas |
 | `runs` | `id` PK, `inicio`, `fim`, `status` (`executando`/`concluida`), `conjunto` (nome do conjunto ativo ao iniciar, cópia que sobrevive a renomear/apagar; `""` nas antigas; esquema v13), `conjunto_id`, `localidade` (estado do conjunto na largada; NULL = sem estado), `modalidade`, `janela_dias` (parâmetros da busca, para a retomada; NULL = valor da config / execuções antigas; esquema v15), `duplicadas` (marcadas ao fim; NULL nas antigas; v18), `sequencia_pendente` (lista JSON de ids de conjuntos; NULL = nada a seguir; v19), `termos` (lista JSON dos termos buscados; NULL nas antigas: a retomada usa as palavras atuais; v20) | |
 | `run_sources` | `run_id` FK, `fonte`, `status` (`aguardando`/`buscando`/`ok`/`falha`), `motivo`, `detalhe`, `lidas`, `aprovadas`, `novas`, `scanner_versao` (versão do scanner usada; esquema v2), `termo_pos`/`pagina_pos` (próxima posição a abrir, base 0, `DEFAULT 0`; esquema v15), `termos_pulados` (JSON `[[índice, página]]`, refeitos na retomada; v20), `abertas`, `ja_conhecidas`, `excluidas_palavra`, `excluidas_local`, `excluidas_modalidade`, `abaixo_pontos` (NULL nas antigas; v18) | `PRIMARY KEY(run_id, fonte)` |
+| `lidas_detalhe` (esquema v21) | `fonte`, `id_da_vaga`, `trecho`, `publicada_em`, `lida_em` | `PRIMARY KEY(fonte, id_da_vaga)`; sem conjunto; só descrições lidas na página; apagadas após `dias_cache_descricao` |
+| `tempos_execucao` (esquema v22) | `run_id` FK (`CASCADE`), `fonte`, `id_da_vaga` (NULL fora de uma vaga), `etapa`, `inicio_ms` (desde o começo da execução ou da retomada), `duracao_ms`, `resultado` (`ok`/`nova_tentativa`/`falha`) | índice `(run_id, fonte)` |
 | `descartadas` (esquema v18) | dados da vaga, `termos_exclusao`, `pontos`, `parcial` (1 = só título e trecho do card), `conjunto_id` FK (`CASCADE`), `run_id` FK (`SET NULL`), `descartada_em` | `UNIQUE(conjunto_id, fonte, id_da_vaga)` |
 
 Datas em ISO 8601 (UTC); o front formata em pt-BR com `Intl`. "Agora" é injetado, não lido no meio da regra.
@@ -299,7 +317,8 @@ argumentos do `uvicorn` (`127.0.0.1` por padrão; abrir para a rede é decisão 
 | `[filtro] trecho_max_chars` | `5000` | tamanho máximo do trecho/descrição guardado |
 | `[ritmo] rolagem_min_s` / `rolagem_max_s` | `0.25` / `0.7` | pausa ao rolar a lista card a card (LinkedIn) |
 | `[ritmo] pausa_min_s` / `pausa_max_s` | `2.5` / `5.0` | pausa aleatória entre ações no navegador |
-| `[ritmo] pausa_detalhe_min_s` / `pausa_detalhe_max_s` | `2.0` / `3.5` | pausa depois de abrir o painel de cada vaga (LinkedIn/Indeed); antes reutilizava a pausa de rolagem (0,25–0,7 s). Só no `config.toml` (não aparece na tela Configurações); `min <= max` e `min >= 0` |
+| `[limites] dias_cache_descricao` | `30` | dias em que a descrição já lida é reavaliada sem reabrir a página; só no `config.toml`; `> 0` |
+| `[ritmo] pausa_detalhe_min_s` / `pausa_detalhe_max_s` | `1.0` / `1.5` | intervalo entre um clique em vaga e o próximo (LinkedIn/Indeed), descontados o carregamento do painel, a leitura e a gravação; a espera fica antes do próximo clique ou página (antes, logo após o painel abrir). Só no `config.toml` (não aparece na tela Configurações); `min <= max` e `min >= 0` |
 | `[geral] backup_dir` | `backups` | cópia do `.db` antes de migrar o esquema |
 | `[linkedin]` / `[indeed]` `base_url`, `page_size` | URL de busca e passo de paginação (`start`) | |
 | `[navegador] cdp_url` | `http://127.0.0.1:9222` | endereço do Chrome dedicado (só `localhost`) |
@@ -317,6 +336,7 @@ argumentos do `uvicorn` (`127.0.0.1` por padrão; abrir para a rede é decisão 
 | `[api] jobs_page_size` | `20` | tamanho padrão da página de vagas |
 | `[api] runs_history_limit` | `30` | execuções devolvidas por padrão no histórico |
 | `[api] poll_interval_ms` | `100` | intervalo do polling do front (exposto em `GET /api/config`) |
+| `[api] meta_mediana_s` / `meta_p90_s` | `5` / `7` | meta de tempo por vaga aberta (`> 0`); só no `config.toml` |
 | `[api] logs_linhas` | `500` | quantas linhas finais do log a aba **Logs** recebe (`> 0`); só no `config.toml` (não aparece na tela Configurações) |
 | `[atualizacao] verificar` / `repositorio` / `timeout_s` | `true` / `marcos-moraesjr/peneira-de-vagas` / `5` | consulta da última Release (aviso na tela Vagas); `repositorio` precisa ser `dono/nome`; `false` desliga a consulta |
 | `[versionamento] falhas_consecutivas` / `max_idade_dias` | `2` / `90` | falhas de quebra seguidas (na versão atual) que mandam refazer o scanner; idade que pede atenção |
@@ -376,6 +396,8 @@ Só o usuário pode confirmar (execução real, fora dos testes automatizados):
 - **Interromper**: parar no meio de uma sequência, inclusive na espera de verificação; o Chrome continua aberto e logado, sem execução presa. O fechamento de aba travada via CDP só foi testado com dublês.
 - **Retomar um conjunto antigo** no meio de uma sequência: o andamento aparece e os conjuntos restantes são buscados.
 - **Estatísticas e cemitério** (`frontend/src/features/estatisticas/` e `cemiterio/`; conferir também o visual nos dois temas): contadores de uma busca real conferem com o log, o cemitério recebe as barradas por palavra e **Resgatar** devolve a vaga à lista.
+- **Estatísticas > Execução** (nos dois temas): cartões, barras, pontos e mais lentas de uma busca real conferem com o log; a aba atualiza durante a busca.
+- **Indeed, login na 2ª página**: numa medição real, sem login feito à mão, a fonte falhou com `login` em `start=10`.
 
 - Uma execução real nas três fontes retorna vagas, com o Chrome dedicado logado.
 - **Retomar de onde parou** numa falha real do LinkedIn/Indeed: a fonte reabre a página em que parou (log da execução mostra a primeira URL aberta) e os contadores somam. Só o usuário executa o navegador real.
