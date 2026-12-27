@@ -298,3 +298,10 @@ Crie conforme a necessidade; sugestão inicial:
 
 - Antes: vaga descartada só contava em `lidas`; uma vaga boa barrada por uma única palavra sumia sem rastro.
 - Depois: vai para o cemitério (`descartadas`) e pode ser resgatada; a deduplicação por vaga já gravada acontece antes da triagem.
+
+### LinkedIn: descrição de outra vaga gravada no painel (2026-12-27)
+
+- **Contexto**: vaga barrada por `eletrico` sem a palavra na página; o texto gravado era de outra empresa.
+- **Causa raiz**: após o clique a fonte esperava só a pausa de detalhe; o painel anterior seguia na tela (reproduzido no DOM real).
+- **Correção**: scanner `linkedin` 1.12.2: espera o ID da vaga no painel antes de ler.
+- **Risco futuro**: descrições gravadas antes podem estar trocadas. No Indeed o painel também é lido sem conferir o ID; não verificado.

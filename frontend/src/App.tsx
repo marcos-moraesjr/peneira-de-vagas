@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useHealth } from "./api/hooks";
+import { CemiterioPage } from "./features/cemiterio/CemiterioPage";
 import { ConfigPage } from "./features/configuracoes/ConfigPage";
 import { EstatisticasPage } from "./features/estatisticas/EstatisticasPage";
 import { ExecucoesPage } from "./features/execucoes/ExecucoesPage";
@@ -15,6 +16,7 @@ const TABS = [
   { id: "vagas", label: "Buscar vagas" },
   { id: "execucoes", label: "Execuções" },
   { id: "estatisticas", label: "Estatísticas" },
+  { id: "cemiterio", label: "Cemitério" },
   { id: "config", label: "Configurações" },
   { id: "logs", label: "Logs" },
 ] as const;
@@ -89,6 +91,7 @@ export default function App() {
           {tab === "busca" && <BuscaPage />}
           {tab === "execucoes" && <ExecucoesPage />}
           {tab === "estatisticas" && <EstatisticasPage />}
+          {tab === "cemiterio" && <CemiterioPage />}
           {tab === "config" && <ConfigPage />}
           {tab === "como-usar" && <ComoUsarPage />}
           {tab === "logs" && <LogsPage />}

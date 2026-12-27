@@ -40,3 +40,11 @@ def test_triagem_do_detalhe_pontua_e_separa_abaixo_do_minimo(settings):
     assert r.pontos == {"ok": 3}
     assert [j.id for j in r.abaixo_pontos] == ["sem_pontos"]
     assert [j.id for j in r.por_palavra] == ["palavra"]
+
+
+def test_com_resgate_por_pontos_a_palavra_so_decide_depois_do_detalhe(settings):
+    flt = Filter(["mecanico"], ["junior"], 3, 1, 3, pontos_resgate=4)
+    card = [vaga("x", "Mecânico Júnior")]
+
+    assert triar_lista(card, flt, settings).aprovadas == card
+    assert triar_detalhe(card, flt, settings).por_palavra == card

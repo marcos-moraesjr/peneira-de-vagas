@@ -549,6 +549,10 @@ export interface components {
             peso_descricao: number;
             /** Min Score */
             min_score: number;
+            /** Min Palavras Exclusao */
+            min_palavras_exclusao: number;
+            /** Pontos Resgate */
+            pontos_resgate: number;
             /** Trecho Max Chars */
             trecho_max_chars: number;
         };
@@ -1328,6 +1332,13 @@ export interface operations {
                 termo?: string | null;
                 limit?: number | null;
                 offset?: number;
+                ordenar?: string | null;
+                direcao?: string | null;
+                fonte?: string | null;
+                q?: string | null;
+                max_dias?: number | null;
+                local?: string | null;
+                min_pontos?: number | null;
             };
             header?: never;
             path?: never;

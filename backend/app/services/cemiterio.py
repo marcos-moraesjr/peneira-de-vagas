@@ -1,10 +1,11 @@
 """Cemitério: vagas barradas só por palavra de exclusão, guardadas para o usuário poder resgatá-las."""
 import sqlite3
 
-from ..errors import NotFound
+from ..errors import DomainError, NotFound
 from ..sources.types import Job
 from . import runs
 from .filters import Filter
+from .jobs import DIRECTIONS, filtros_de_vaga
 
 _COLUNAS = (
     "conjunto_id", "fonte", "id_da_vaga", "titulo", "empresa", "link", "trecho", "localidade", "modalidade",
@@ -33,8 +34,28 @@ def registrar(
     conn.commit()
 
 
-def listar(conn: sqlite3.Connection, conjunto_id: int | None, termo: str | None, limit: int, offset: int) -> dict:
-    """Vagas do cemitério (de um conjunto ou de todos), maior pontuação primeiro, e os termos que barraram alguma."""
+_ORDENAVEIS = {
+    "titulo": "norm(d.titulo)", "empresa": "norm(d.empresa)", "conjunto": "norm(c.nome)",
+    "termos_exclusao": "d.termos_exclusao", "descartada_em": "d.descartada_em", "fonte": "d.fonte", "pontos": "d.pontos",
+}
+
+
+def _ordem(ordenar: str | None, direcao: str | None) -> str:
+    if direcao is not None and direcao not in DIRECTIONS:
+        raise DomainError(f"direcao={direcao!r}: esperado um de {list(DIRECTIONS)}")
+    if ordenar is None:
+        return "d.pontos DESC, d.id DESC"
+    if ordenar not in _ORDENAVEIS:
+        raise DomainError(f"ordenar={ordenar!r}: esperado um de {list(_ORDENAVEIS)}")
+    return f"{_ORDENAVEIS[ordenar]} {(direcao or 'asc').upper()}, d.id DESC"
+
+
+def listar(
+    conn: sqlite3.Connection, conjunto_id: int | None, termo: str | None, limit: int, offset: int, *,
+    ordenar: str | None = None, direcao: str | None = None, fonte: str | None = None, q: str | None = None,
+    corte: str | None = None, local: str | None = None, min_pontos: int | None = None,
+) -> dict:
+    """Vagas do cemitério (de um conjunto ou de todos) e os termos que barraram alguma; padrão: maior pontuação."""
     clauses, params = ([], []) if conjunto_id is None else (["d.conjunto_id=?"], [conjunto_id])
     onde_conjunto = f" WHERE {clauses[0]}" if clauses else ""
     gravados = conn.execute(f"SELECT d.termos_exclusao FROM descartadas d{onde_conjunto}", params).fetchall()
@@ -42,11 +63,14 @@ def listar(conn: sqlite3.Connection, conjunto_id: int | None, termo: str | None,
     if termo:
         clauses.append("(', ' || d.termos_exclusao || ', ') LIKE ?")
         params.append(f"%, {termo}, %")
+    filtros, valores = filtros_de_vaga(fonte, q, corte, local, min_pontos)
+    clauses += filtros
+    params += valores
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     total = conn.execute(f"SELECT COUNT(*) FROM descartadas d{where}", params).fetchone()[0]
     rows = conn.execute(
         f"SELECT d.*, c.nome AS conjunto FROM descartadas d JOIN conjuntos c ON c.id = d.conjunto_id{where} "
-        "ORDER BY d.pontos DESC, d.id DESC LIMIT ? OFFSET ?",
+        f"ORDER BY {_ordem(ordenar, direcao)} LIMIT ? OFFSET ?",
         [*params, limit, offset],
     ).fetchall()
     return {"items": [{**dict(row), "parcial": bool(row["parcial"])} for row in rows], "total": total, "termos": termos}

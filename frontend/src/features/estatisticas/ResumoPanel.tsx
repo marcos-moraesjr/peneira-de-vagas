@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useConjuntos, useEstatisticas, useRuns } from "../../api/hooks";
-import type { Contadores, Estatisticas } from "../../api/types";
+import type { Contadores, Estatisticas, Run } from "../../api/types";
 import { ErrorBox } from "../../components/ErrorBox";
-import { card, inputClass, label } from "../../components/ui";
+import { card, inputClass } from "../../components/ui";
 import { sourceLabel } from "../../lib/failures";
 import { formatDateTime } from "../../lib/format";
+import { GraficoBarras, Indicador } from "./Graficos";
 
 const COLUNAS: { key: keyof Contadores; titulo: string }[] = [
   { key: "lidas", titulo: "Encontradas" },
@@ -20,30 +21,55 @@ const COLUNAS: { key: keyof Contadores; titulo: string }[] = [
 
 const numero = (valor: number | null) => valor ?? "sem dados";
 
-function Cartoes({ dados }: { dados: Estatisticas }) {
-  const cartoes = [
-    ...COLUNAS.map(({ key, titulo }) => ({ titulo, valor: dados.total[key] })),
-    { titulo: "Duplicadas", valor: dados.duplicadas },
-  ];
+const MOTIVOS: { key: keyof Contadores; titulo: string }[] = [
+  { key: "ja_conhecidas", titulo: "Já conhecidas" },
+  { key: "excluidas_palavra", titulo: "Por palavra" },
+  { key: "excluidas_local", titulo: "Por local" },
+  { key: "excluidas_modalidade", titulo: "Por modalidade" },
+  { key: "abaixo_pontos", titulo: "Por pontos" },
+];
+const FUNIL = COLUNAS.slice(0, 4);
+const EXECUCOES_NO_GRAFICO = 12;
+
+const parte = (valor: number | null, total: number | null) =>
+  valor === null || !total ? "—" : `${Math.round((valor / total) * 100)}% das encontradas`;
+
+function Indicadores({ dados }: { dados: Estatisticas }) {
+  const { lidas, aprovadas, novas } = dados.total;
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-      {cartoes.map((cartao) => (
-        <li key={cartao.titulo} className={card}>
-          <p className={label}>{cartao.titulo}</p>
-          <p className="text-titulo text-grafite-900">{numero(cartao.valor)}</p>
-        </li>
-      ))}
+    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Indicador titulo="Encontradas" valor={lidas} detalhe={`em ${dados.execucoes} execução(ões)`} />
+      <Indicador titulo="Aprovadas" valor={aprovadas} detalhe={parte(aprovadas, lidas)} />
+      <Indicador titulo="Novas" valor={novas} detalhe={parte(novas, lidas)} />
+      <Indicador titulo="Duplicadas" valor={dados.duplicadas} detalhe="repetidas entre fontes" />
     </ul>
+  );
+}
+
+function Graficos({ dados, runs }: { dados: Estatisticas; runs: Run[] }) {
+  const motivos = MOTIVOS.map(({ key, titulo }) => ({ rotulo: titulo, valor: dados.total[key] }));
+  motivos.sort((a, b) => (b.valor ?? -1) - (a.valor ?? -1));
+  const evolucao = runs.slice(0, EXECUCOES_NO_GRAFICO).reverse().map((run) => ({
+    rotulo: `#${run.id} · ${formatDateTime(run.inicio)}`,
+    valor: run.fontes.reduce((soma, fonte) => soma + fonte.lidas, 0),
+  }));
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <GraficoBarras titulo="Funil da busca" legenda="Quantas vagas passam por cada etapa." barras={FUNIL.map(({ key, titulo }) => ({ rotulo: titulo, valor: dados.total[key] }))} />
+      <GraficoBarras titulo="Descartes por motivo" legenda="O que mais tira vagas da lista." barras={motivos} />
+      <GraficoBarras titulo="Aprovadas por fonte" barras={dados.fontes.map((fonte) => ({ rotulo: sourceLabel(fonte.fonte), valor: fonte.aprovadas }))} />
+      <GraficoBarras titulo="Vagas encontradas por execução" legenda={`Últimas ${EXECUCOES_NO_GRAFICO} execuções, da mais antiga para a mais nova.`} barras={evolucao} />
+    </div>
   );
 }
 
 function TabelaPorFonte({ dados }: { dados: Estatisticas }) {
   return (
-    <section className={`${card} overflow-x-auto`}>
+    <section className={`${card} overflow-x-auto p-4`}>
       <table aria-label="Resultado por fonte" className="w-full text-left text-sm">
         <thead className="text-rotulo uppercase text-grafite-500">
           <tr className="text-xs uppercase text-grafite-500">
-            <th className="py-1">Fonte</th>
+            <th className="py-2">Fonte</th>
             {COLUNAS.map(({ key, titulo }) => (
               <th key={key} className="text-right">{titulo}</th>
             ))}
@@ -52,7 +78,7 @@ function TabelaPorFonte({ dados }: { dados: Estatisticas }) {
         <tbody>
           {dados.fontes.map((fonte) => (
             <tr key={fonte.fonte} className="border-t border-linha-2">
-              <td className="py-1 font-medium">{sourceLabel(fonte.fonte)}</td>
+              <td className="py-2 font-medium">{sourceLabel(fonte.fonte)}</td>
               {COLUNAS.map(({ key }) => (
                 <td key={key} className="text-right text-dado">{numero(fonte[key])}</td>
               ))}
@@ -116,7 +142,8 @@ export function ResumoPanel() {
               {dados.data.execucoes_sem_dados} execução(ões) anterior(es) a esta tela não registraram os descartes.
             </p>
           )}
-          <Cartoes dados={dados.data} />
+          <Indicadores dados={dados.data} />
+          <Graficos dados={dados.data} runs={runs.data ?? []} />
           <TabelaPorFonte dados={dados.data} />
         </>
       )}

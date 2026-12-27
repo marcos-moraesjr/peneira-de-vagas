@@ -34,6 +34,15 @@ OPEN_DETAIL_JS = """() => {
 }"""
 
 
+# Depois do clique o painel da vaga anterior continua na tela até o novo carregar (observado em 27/12/2026):
+# só o ID nos blocos do painel diz de quem é a descrição.
+DETAIL_READY_JS = """() => {
+  const jobId = __JOB_ID__;
+  const owner = document.querySelector('[id^="JobDetails"][id$="_' + jobId + '"], [id="JobMatchRef_' + jobId + '"]');
+  return Boolean(owner && document.querySelector('[data-testid="expandable-text-box"]'));
+}"""
+
+
 EXTRACT_JS = """() => {
   const prefix = 'job-card-component-ref-';
   const clean = (t) => (t || '').replace(/\\s+/g, ' ').trim();
@@ -60,6 +69,7 @@ class LinkedInSite:
     lazy_cards = True
     published_selectors = PUBLISHED_SELECTORS
     open_detail_js = OPEN_DETAIL_JS
+    detail_ready_js = DETAIL_READY_JS
     detail_selectors = [
         '[data-testid="expandable-text-box"]',
         "article",

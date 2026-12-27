@@ -58,6 +58,8 @@ modalidade = []         # lista: "remoto", "hibrido", "presencial"; vazia = toda
 peso_titulo = 3
 peso_descricao = 1
 min_score = 7
+min_palavras_exclusao = 1   # quantas palavras de exclusão diferentes a vaga precisa ter para ser rejeitada
+pontos_resgate = 0          # vaga excluída com pelo menos estes pontos é considerada mesmo assim; 0 = desligado
 trecho_max_chars = 5000
 aceitar_desconhecido = true   # vaga sem localidade/modalidade informada (ou só "Brasil", ou remota) passa pelo filtro de local e modalidade; false descarta
 

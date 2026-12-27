@@ -27,23 +27,13 @@ def resolve_conjunto(conn: sqlite3.Connection, conjunto_id: int | None) -> int:
     return conjunto_id
 
 
-def _where(
-    conjunto_id: int | None, visto: bool | None, fonte: str | None, q: str | None, corte: str | None = None,
-    local: str | None = None, modalidade: str | None = None, excluidas: bool = False, candidatadas: bool = False,
-    min_pontos: int | None = None,
-) -> tuple[str, list]:
-    if modalidade and modalidade not in MODALIDADES:
-        raise DomainError(f"modalidade={modalidade!r}: esperado um de {list(MODALIDADES)}")
+def filtros_de_vaga(
+    fonte: str | None, q: str | None, corte: str | None, local: str | None, min_pontos: int | None
+) -> tuple[list[str], list]:
+    """Filtros da tela comuns à lista de vagas e ao cemitério."""
     if min_pontos is not None and min_pontos < 0:
         raise DomainError(f"min_pontos={min_pontos}: esperado um inteiro maior ou igual a 0")
-    clauses, params = ([], []) if conjunto_id is None else (["conjunto_id=?"], [conjunto_id])  # None: todos os conjuntos
-    clauses.append("excluida=?")  # a lista comum esconde as excluídas; `excluidas` mostra só elas
-    params.append(int(excluidas))
-    clauses.append("candidatada=?")  # idem para as candidaturas (categoria própria)
-    params.append(int(candidatadas))
-    if visto is not None:
-        clauses.append("visto=?")
-        params.append(int(visto))
+    clauses, params = [], []
     if fonte:
         clauses.append("fonte=?")
         params.append(fonte)
@@ -55,15 +45,36 @@ def _where(
         uf = next((sigla for sigla, nome in UF_NOMES.items() if nome == termo), None)  # "Pernambuco" casa a UF PE
         clauses.append("(cidade_de(localidade) LIKE ? OR lower(estado_de(localidade)) LIKE ? OR modalidade LIKE ?)")
         params += [f"%{termo}%", f"%{uf or termo}%", f"%{termo}%"]
-    if modalidade:
-        clauses.append("modalidade=?")
-        params.append(modalidade)
     if min_pontos:
         clauses.append("pontos>=?")
         params.append(min_pontos)
     if corte:  # vaga sem data de publicação (LinkedIn/Indeed) nunca é descartada por idade
         clauses.append("(publicada_em IS NULL OR substr(publicada_em, 1, 10) >= ?)")
         params.append(corte)
+    return clauses, params
+
+
+def _where(
+    conjunto_id: int | None, visto: bool | None, fonte: str | None, q: str | None, corte: str | None = None,
+    local: str | None = None, modalidade: str | None = None, excluidas: bool = False, candidatadas: bool = False,
+    min_pontos: int | None = None,
+) -> tuple[str, list]:
+    if modalidade and modalidade not in MODALIDADES:
+        raise DomainError(f"modalidade={modalidade!r}: esperado um de {list(MODALIDADES)}")
+    clauses, params = ([], []) if conjunto_id is None else (["conjunto_id=?"], [conjunto_id])  # None: todos os conjuntos
+    clauses.append("excluida=?")  # a lista comum esconde as excluídas; `excluidas` mostra só elas
+    params.append(int(excluidas))
+    clauses.append("candidatada=?")  # idem para as candidaturas (categoria própria)
+    params.append(int(candidatadas))
+    if visto is not None:
+        clauses.append("visto=?")
+        params.append(int(visto))
+    comuns, comuns_params = filtros_de_vaga(fonte, q, corte, local, min_pontos)
+    clauses += comuns
+    params += comuns_params
+    if modalidade:
+        clauses.append("modalidade=?")
+        params.append(modalidade)
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 

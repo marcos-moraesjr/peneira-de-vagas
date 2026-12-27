@@ -327,15 +327,30 @@ export function useEstatisticas(runId: number | undefined, conjuntoId: number | 
   });
 }
 
-export function useDescartadas(conjuntoId: number | undefined, termo: string, page: number) {
+export type FiltroCemiterio = {
+  conjuntoId?: number;
+  termo: string;
+  fonte?: string;
+  q?: string;
+  local?: string;
+  maxDias?: string;
+  minPontos?: string;
+  ordenar?: string;
+  direcao?: string;
+};
+
+export function useDescartadas(filtro: FiltroCemiterio, page: number) {
   const pageSize = useConfig().data?.api.jobs_page_size;
   const params = new URLSearchParams();
-  if (conjuntoId !== undefined) params.set("conjunto_id", String(conjuntoId));
-  if (termo) params.set("termo", termo);
+  const campos = {
+    conjunto_id: filtro.conjuntoId, termo: filtro.termo, fonte: filtro.fonte, q: filtro.q, local: filtro.local,
+    max_dias: filtro.maxDias, min_pontos: filtro.minPontos, ordenar: filtro.ordenar, direcao: filtro.direcao,
+  };
+  for (const [nome, valor] of Object.entries(campos)) if (valor !== undefined && valor !== "") params.set(nome, String(valor));
   if (pageSize) params.set("limit", String(pageSize));
   if (pageSize && page > 1) params.set("offset", String(pageSize * (page - 1)));
   return useQuery({
-    queryKey: ["descartadas", conjuntoId ?? "todos", termo, page, pageSize],
+    queryKey: ["descartadas", filtro, page, pageSize],
     queryFn: () => apiGet<DescartadasPage>(`/api/descartadas?${params}`),
     enabled: pageSize !== undefined,
     placeholderData: keepPreviousData,

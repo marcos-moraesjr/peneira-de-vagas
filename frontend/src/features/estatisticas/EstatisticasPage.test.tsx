@@ -9,11 +9,6 @@ const CONTADORES = {
   excluidas_palavra: 8, excluidas_local: 6, excluidas_modalidade: 4, abaixo_pontos: 3,
 };
 const ESTATISTICAS = { fontes: [{ fonte: "linkedin", ...CONTADORES }], total: CONTADORES, duplicadas: 2, execucoes: 1, execucoes_sem_dados: 0 };
-const VAGA = {
-  id: 7, conjunto_id: 1, conjunto: "Padrão", fonte: "linkedin", id_da_vaga: "x", titulo: "Mecânico Júnior", empresa: "Zeta",
-  link: "https://x/7", localidade: "", modalidade: "", publicada_em: null, termos_exclusao: "junior", pontos: 9, parcial: true,
-  descartada_em: "2026-10-14T12:00:00+00:00",
-};
 const RUNS = [makeRun(2, "concluida", [makeSource("linkedin")]), makeRun(1, "concluida", [makeSource("linkedin")])];
 
 function rotas(extra: Record<string, unknown> = {}) {
@@ -22,8 +17,6 @@ function rotas(extra: Record<string, unknown> = {}) {
     "GET /api/runs": RUNS,
     "GET /api/conjuntos": [{ id: 1, nome: "Padrão", ativo: true, estado: "" }],
     "GET /api/estatisticas": ESTATISTICAS,
-    "GET /api/descartadas": { items: [VAGA], total: 1, termos: ["junior"] },
-    "POST /api/descartadas/7/resgatar": {},
     ...extra,
   });
 }
@@ -51,30 +44,28 @@ describe("EstatisticasPage", () => {
     expect(tabela).toHaveTextContent("sem dados");
   });
 
-  it("no cemitério mostra a palavra que barrou e resgata a vaga", async () => {
-    const user = userEvent.setup();
-    const api = rotas();
+  it("desenha o funil, os descartes por motivo e a evolução por execução", async () => {
+    rotas();
     renderWithClient(<EstatisticasPage />);
 
-    await user.click(screen.getByRole("tab", { name: "Cemitério" }));
-    const tabela = await screen.findByRole("table", { name: "Cemitério" });
-    const linha = await within(tabela).findByRole("row", { name: /Mecânico Júnior/ });
-    expect(linha).toHaveTextContent("junior");
-    expect(linha).toHaveTextContent("9 (parcial)");
-
-    await user.selectOptions(screen.getByLabelText("Palavra"), "junior");
-    await waitFor(() => expect(api.calls.some((c) => c.path.includes("termo=junior"))).toBe(true));
-    await user.click(await screen.findByRole("button", { name: "Resgatar Mecânico Júnior" }));
-    await waitFor(() => expect(api.calls.some((c) => c.method === "POST" && c.path === "/api/descartadas/7/resgatar")).toBe(true));
+    const funil = await screen.findByRole("list", { name: "Funil da busca" });
+    expect(within(funil).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Encontradas40", "Abertas12", "Aprovadas7", "Novas5",
+    ]);
+    const motivos = screen.getByRole("list", { name: "Descartes por motivo" });
+    expect(within(motivos).getAllByRole("listitem")[0]).toHaveTextContent("Já conhecidas9");
+    const evolucao = screen.getByRole("list", { name: "Vagas encontradas por execução" });
+    expect(within(evolucao).getAllByRole("listitem")).toHaveLength(2);
   });
 
-  it("é uma aba do app", async () => {
+  it("é uma aba do app, sem a sub-aba de cemitério", async () => {
     const user = userEvent.setup();
     rotas();
     renderWithClient(<App />);
 
     await user.click(screen.getByRole("tab", { name: "Estatísticas" }));
 
-    expect(await screen.findByRole("tab", { name: "Resumo" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Funil da busca" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Resumo" })).not.toBeInTheDocument();
   });
 });

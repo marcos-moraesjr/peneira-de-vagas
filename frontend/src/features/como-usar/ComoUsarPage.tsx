@@ -161,7 +161,7 @@ export function ComoUsarPage() {
       <section className={`${card} space-y-2 text-sm text-grafite-700`}>
         <h3 className="text-base font-semibold text-grafite-900">Estatísticas e cemitério</h3>
         <p>
-          A aba Estatísticas mostra, por execução ou somando todas, quantas vagas cada filtro descartou. A sub-aba
+          A aba Estatísticas mostra, por execução ou somando todas, quantas vagas cada filtro descartou. A aba
           Cemitério lista as barradas só por palavra de exclusão, da maior para a menor pontuação; clique em{" "}
           <strong>Resgatar</strong> para a vaga voltar à lista como nova.
         </p>

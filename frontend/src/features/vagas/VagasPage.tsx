@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBrowser, useClearJobs, useConfig, useConjuntos, useJobs, useKeywords, useMarkAllSeen, useRecalcularPontuacao, useRuns, useSetCandidatada, useSetExcluida, useSaveSequencia, useSequencia, useSetSeen, useStartRun } from "../../api/hooks";
 import type { SeenFilter } from "../../api/types";
 import { buttonSecondary, inputClass } from "../../components/ui";
-import { SOURCES, sourceLabel } from "../../lib/failures";
+import { SOURCES } from "../../lib/failures";
 import { ErrorBox } from "../../components/ErrorBox";
 import { ChromeStatus } from "./ChromeStatus";
 import { FailureBanner } from "./FailureBanner";
@@ -12,6 +12,8 @@ import { ScannerBanner } from "./ScannerBanner";
 import { UpdateNotice } from "./UpdateNotice";
 import { VerificationPrompt } from "./VerificationPrompt";
 import { Pagination } from "./Pagination";
+import { FiltrosVaga, SEM_FILTROS, campoFiltro, type FiltrosDeVaga } from "../../components/FiltrosVaga";
+import { nextSort } from "../../lib/sort";
 import { JobsList, type Sort, type SortColumn } from "./JobsList";
 
 const TABS: { id: SeenFilter; label: string }[] = [
@@ -50,23 +52,12 @@ const FIRST_DIRECTION: Record<SortColumn, "asc" | "desc"> = {
   excluida_em: "desc",
 };
 
-/** Clique na mesma coluna: direção inicial → inversa → sem ordenação (volta à ordem padrão). */
-function nextSort(current: Sort, column: SortColumn): Sort {
-  const first = FIRST_DIRECTION[column];
-  if (current?.column !== column) return { column, direction: first };
-  return current.direction === first ? { column, direction: first === "asc" ? "desc" : "asc" } : null;
-}
-
 const TODOS = "todos";
-const campo = "flex min-w-0 flex-col gap-1 text-legenda font-medium text-grafite-500";
 
 export function VagasPage() {
   const [seen, setSeen] = useState<SeenFilter>("todas");
-  const [fonte, setFonte] = useState("");
-  const [q, setQ] = useState("");
-  const [local, setLocal] = useState("");
-  const [maxDias, setMaxDias] = useState("");
-  const [minPontos, setMinPontos] = useState("");
+  const [filtros, setFiltros] = useState(SEM_FILTROS);
+  const { fonte, q, local, maxDias, minPontos } = filtros;
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<Sort>(null);
   const [conjuntoEscolhido, setConjuntoEscolhido] = useState<number | typeof TODOS | null>(TODOS);
@@ -105,6 +96,11 @@ export function VagasPage() {
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
+
+  function filtrar(mudanca: Partial<FiltrosDeVaga>) {
+    setFiltros((atual) => ({ ...atual, ...mudanca }));
+    setPage(1);
+  }
 
   function markAllSeen() {
     if (window.confirm("Marcar todas as vagas filtradas como vistas?")) {
@@ -203,9 +199,9 @@ export function VagasPage() {
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
+      <FiltrosVaga filtros={filtros} onChange={filtrar}>
         {conjuntos.length > 0 && (
-          <label className={campo}>
+          <label className={campoFiltro}>
             Conjunto
             <select
               value={todosConjuntos ? TODOS : (conjuntoMostrado?.id ?? "")}
@@ -224,67 +220,7 @@ export function VagasPage() {
             </select>
           </label>
         )}
-        <label className={campo}>
-          Fonte
-          <select value={fonte} onChange={(event) => setFonte(event.target.value)} className={`${inputClass} w-full`}>
-            <option value="">Todas as fontes</option>
-            {SOURCES.map((source) => (
-              <option key={source} value={source}>
-                {sourceLabel(source)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={campo}>
-          Publicadas há no máximo (dias)
-          <input
-            type="number"
-            min={1}
-            value={maxDias}
-            onChange={(event) => {
-              setMaxDias(event.target.value);
-              setPage(1);
-            }}
-            className={`${inputClass} w-full`}
-          />
-        </label>
-        <label className={campo}>
-          Pontuação mínima
-          <input
-            type="number"
-            min={0}
-            value={minPontos}
-            onChange={(event) => {
-              setMinPontos(event.target.value);
-              setPage(1);
-            }}
-            className={`${inputClass} w-full`}
-          />
-        </label>
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-3">
-        <input
-          aria-label="Buscar vagas"
-          placeholder="Título ou empresa"
-          value={q}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-          className={`${inputClass} w-full`}
-        />
-        <input
-          aria-label="Filtrar por cidade, estado ou modalidade"
-          placeholder="Cidade, estado ou modalidade"
-          value={local}
-          onChange={(event) => {
-            setLocal(event.target.value);
-            setPage(1);
-          }}
-          className={`${inputClass} w-full`}
-        />
-      </div>
+      </FiltrosVaga>
       </section>
 
       {jobs.isError && <ErrorBox message="Não foi possível carregar as vagas. Verifique se a API está rodando." />}
@@ -309,7 +245,7 @@ export function VagasPage() {
           onExcluir={(job, excluida) => setExcluida.mutate({ id: job.id, excluida })}
           onCandidatar={(job, candidatada) => setCandidatada.mutate({ id: job.id, candidatada })}
           sort={sort}
-          onSort={(column) => setSort((current) => nextSort(current, column))}
+          onSort={(column) => setSort((current) => nextSort(current, column, FIRST_DIRECTION[column]))}
         />
       )}
       <Pagination page={page} totalPages={totalPages} onPage={setPage} />

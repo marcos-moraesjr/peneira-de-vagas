@@ -727,6 +727,118 @@
               "default": 0,
               "title": "Offset"
             }
+          },
+          {
+            "name": "ordenar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ordenar"
+            }
+          },
+          {
+            "name": "direcao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Direcao"
+            }
+          },
+          {
+            "name": "fonte",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fonte"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "max_dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Dias"
+            }
+          },
+          {
+            "name": "local",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Local"
+            }
+          },
+          {
+            "name": "min_pontos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Pontos"
+            }
           }
         ],
         "responses": {
@@ -1636,6 +1748,14 @@
             "type": "integer",
             "title": "Min Score"
           },
+          "min_palavras_exclusao": {
+            "type": "integer",
+            "title": "Min Palavras Exclusao"
+          },
+          "pontos_resgate": {
+            "type": "integer",
+            "title": "Pontos Resgate"
+          },
           "trecho_max_chars": {
             "type": "integer",
             "title": "Trecho Max Chars"
@@ -1646,6 +1766,8 @@
           "peso_titulo",
           "peso_descricao",
           "min_score",
+          "min_palavras_exclusao",
+          "pontos_resgate",
           "trecho_max_chars"
         ],
         "title": "ConfigFiltro"

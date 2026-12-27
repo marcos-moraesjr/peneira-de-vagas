@@ -1,9 +1,12 @@
 import type { Job } from "../../api/types";
+import { CabecalhoOrdenavel } from "../../components/CabecalhoOrdenavel";
+import type { SortState } from "../../lib/sort";
+import { PontosBar } from "../../components/PontosBar";
 import { SourceBadge } from "../../components/SourceBadge";
 import { formatDateTime, formatDay, modalidadeLabel, timeAgo } from "../../lib/format";
 
 export type SortColumn = "titulo" | "empresa" | "palavra_chave" | "cidade" | "estado" | "modalidade" | "publicada_em" | "encontrada_em" | "fonte" | "pontos" | "candidatada_em" | "excluida_em";
-export type Sort = { column: SortColumn; direction: "asc" | "desc" } | null;
+export type Sort = SortState<SortColumn>;
 
 type Props = {
   jobs: Job[];
@@ -30,7 +33,6 @@ const COLUMNS: { label: string; column: SortColumn; width: string }[] = [
 const CANDIDATURA = { label: "Candidatura", column: "candidatada_em" as const, width: "w-[10%]" };
 const EXCLUSAO = { label: "Exclusão", column: "excluida_em" as const, width: "w-[10%]" };
 const ACTION_WIDTH = "w-[7%]";
-const MAX_POINTS = 10;
 const cell = "px-3 py-2 align-middle break-words";
 
 const actionButton = "rounded-botao px-2 py-1 text-grafite-500 hover:bg-linha-2 hover:text-grafite-900";
@@ -47,24 +49,9 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
             <th scope="col" className={`px-3 py-3 ${ACTION_WIDTH}`}>
               <span className="sr-only">Ações</span>
             </th>
-            {colunas.map(({ label, column, width }) => {
-              const active = sort?.column === column;
-              return (
-                <th
-                  key={column}
-                  scope="col"
-                  aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
-                  className={`px-3 py-3 font-semibold ${width}`}
-                >
-                  <button type="button" onClick={() => onSort(column)} className="flex items-center gap-1 uppercase hover:text-grafite-900">
-                    {label}
-                    <span aria-hidden className={active ? "text-grafite-900" : "text-linha"}>
-                      {active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}
-                    </span>
-                  </button>
-                </th>
-              );
-            })}
+            {colunas.map((coluna) => (
+              <CabecalhoOrdenavel key={coluna.column} {...coluna} sort={sort} onSort={onSort} />
+            ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-linha-2">
@@ -121,12 +108,7 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
                 <SourceBadge fonte={job.fonte} />
               </td>
               <td className={cell}>
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 flex-1 rounded-sm bg-linha-2">
-                    <div className={`h-1.5 rounded-sm ${job.pontos >= 7 ? "bg-barra-alta" : "bg-barra-baixa"}`} style={{ width: `${Math.min(100, (job.pontos / MAX_POINTS) * 100)}%` }} />
-                  </div>
-                  <span className="w-4 text-right text-dado text-grafite-900">{job.pontos}</span>
-                </div>
+                <PontosBar pontos={job.pontos} />
               </td>
               {mostrarCandidatura && <td className={`${cell} whitespace-nowrap text-legenda`}>{job.candidatada_em ? formatDateTime(job.candidatada_em) : "—"}</td>}
               {mostrarExclusao && <td className={`${cell} whitespace-nowrap text-legenda`}>{job.excluida_em ? formatDateTime(job.excluida_em) : "—"}</td>}

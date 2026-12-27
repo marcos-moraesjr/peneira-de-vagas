@@ -85,3 +85,34 @@ def test_estatisticas_de_execucao_antiga_vem_sem_dados(client, settings):
 
     assert todas["total"]["excluidas_palavra"] is None and todas["execucoes_sem_dados"] == 1
     assert client.get("/api/estatisticas", params={"run_id": 999}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "params, total",
+    [
+        ({"q": "zeta"}, 1), ({"q": "nada"}, 0), ({"fonte": "stub"}, 1), ({"fonte": "gupy"}, 0),
+        ({"min_pontos": 3}, 1), ({"min_pontos": 4}, 0), ({"local": "lugar nenhum"}, 0), ({"max_dias": 1}, 1),
+    ],
+)
+def test_cemiterio_aceita_os_filtros_da_lista_de_vagas(client, params, total):
+    assert descartadas(client, **params)["total"] == total
+
+
+def test_cemiterio_ordena_pela_coluna_pedida(client):
+    conn = db.connect(client.app.state.settings.geral.db_path)
+    conn.execute(
+        "INSERT INTO descartadas (conjunto_id, fonte, id_da_vaga, titulo, empresa, link, trecho, localidade, modalidade, "
+        "palavra_chave, termos_exclusao, pontos, parcial, descartada_em) "
+        "SELECT conjunto_id, fonte, '3', titulo, 'Alfa', link, trecho, localidade, modalidade, palavra_chave, "
+        "termos_exclusao, 1, parcial, descartada_em FROM descartadas"
+    )
+    conn.commit()
+    conn.close()
+
+    def empresas(**params):
+        return [v["empresa"] for v in descartadas(client, **params)["items"]]
+
+    assert empresas() == ["Zeta", "Alfa"]
+    assert empresas(ordenar="empresa", direcao="asc") == ["Alfa", "Zeta"]
+    assert empresas(ordenar="pontos", direcao="asc") == ["Alfa", "Zeta"]
+    assert client.get("/api/descartadas", params={"ordenar": "senha"}).status_code == 422

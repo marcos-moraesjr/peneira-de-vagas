@@ -58,6 +58,13 @@ describe("ConfigPage", () => {
     expect(screen.getByTestId("valor-filtro.peso_titulo")).toHaveTextContent("3");
   });
 
+  it("ajusta o mínimo de palavras excluídas e os pontos de resgate", async () => {
+    setup();
+
+    expect(await screen.findByTestId("valor-filtro.min_palavras_exclusao")).toHaveTextContent("1");
+    expect(screen.getByTestId("valor-filtro.pontos_resgate")).toHaveTextContent("0");
+  });
+
   it("deixa apenas o limite de páginas por palavra-chave ajustável", async () => {
     const { calls } = setup();
     await screen.findByRole("slider", { name: "Páginas abertas por palavra-chave (em cada fonte)" });

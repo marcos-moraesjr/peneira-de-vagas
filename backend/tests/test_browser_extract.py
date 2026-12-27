@@ -71,6 +71,15 @@ def test_linkedin_abre_o_painel_com_id_sem_quebrar_o_seletor(page, settings):
     assert page.evaluate("window.opened") is True
 
 
+@pytest.mark.parametrize("painel_de, pronto", [("111", False), ("222", True)])
+def test_linkedin_so_considera_o_painel_pronto_quando_ele_e_da_vaga_clicada(page, settings, painel_de, pronto):
+    """Observado em 27/12/2026: após o clique, o painel da vaga anterior continua na tela até o novo carregar."""
+    page.set_content(f"<p data-testid='expandable-text-box'>descrição</p><div id='JobDetails_AboutTheCompany_{painel_de}'></div>")
+    script = LinkedInSite(settings).detail_ready_js.replace("__JOB_ID__", '"222"')
+
+    assert PlaywrightNavigator(page, timeout_ms=300).wait_detail(script) is pronto
+
+
 def test_indeed_extrai_cards_da_lista_salva(page, settings):
     site = IndeedSite(settings)
     jobs = [site.to_job(raw) for raw in load(page, "indeed_list.html").extract(site.extract_js)]

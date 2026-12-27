@@ -40,7 +40,10 @@ def build_filter(conn: sqlite3.Connection, settings: Settings, conjunto_id: int 
     pontuam = list({normalize(termo): termo for termo in termos + ranking}.values())
     exclusoes = [k["termo"] for k in keywords.list_all(conn, "exclusao", conjunto_id)]
     f = settings.filtro
-    return termos[: settings.busca.max_termos_busca], Filter(pontuam, exclusoes, f.peso_titulo, f.peso_descricao, f.min_score)
+    return termos[: settings.busca.max_termos_busca], Filter(
+        pontuam, exclusoes, f.peso_titulo, f.peso_descricao, f.min_score,
+        f.min_palavras_exclusao, f.pontos_resgate,
+    )
 
 
 def _update_source(conn: sqlite3.Connection, run_id: int, fonte: str, **fields) -> None:

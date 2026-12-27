@@ -74,3 +74,18 @@ def test_lista_os_termos_de_exclusao_que_casaram_e_pontua_ignorando_exclusoes():
     assert flt.matched_exclusions("Mecânico Júnior", "vaga de vendas") == ["junior", "vendas"]
     assert flt.score("Mecânico Júnior", "") == 3
     assert flt.evaluate("Mecânico Júnior", "").score == 0
+
+
+def test_so_rejeita_com_o_minimo_de_palavras_excluidas():
+    flt = Filter(["mecanico"], ["junior", "vendas"], 3, 1, 3, min_exclusoes=2)
+
+    assert flt.evaluate("Mecânico Júnior", "").approved is True
+    assert flt.evaluate("Mecânico Júnior", "vaga de vendas").approved is False
+
+
+def test_pontos_de_resgate_salvam_vaga_excluida_que_os_atinge():
+    flt = Filter(["mecanico"], ["junior"], 3, 1, 3, pontos_resgate=4)
+
+    assert flt.evaluate("Mecânico Júnior", "").approved is False
+    avaliacao = flt.evaluate("Mecânico Júnior", "mecanico")
+    assert (avaliacao.approved, avaliacao.score) == (True, 4)

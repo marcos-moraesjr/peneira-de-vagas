@@ -94,6 +94,7 @@ dedicado, login manual e porta de depuração: ver `ARCHITECTURE.md` e `TECH_STA
 
 - **Contagem:** `.jobs-search-results-list__title-heading`. **Paginação:** `.jobs-search-pagination`, botões por
   `aria-label` ("Página N", "Ver próxima página").
+- **Identidade do painel:** o painel anterior fica na tela até o novo carregar; a fonte espera um bloco `JobDetails*_<id>` da vaga clicada.
 - **Detalhe (painel lateral):** abre-se clicando em `[role="button"]` do card. Descrição em `data-testid="expandable-text-box"` (`textContent`, sem clicar em "mais"). A data
   está em `p:has(> span > strong)` ("Curitiba, Paraná, Brasil · há 2 dias · 11 candidaturas"); a fonte tenta cada seletor em ordem e, sem data, procura no
   texto da página uma linha que seja inteira a data. "Anunciada novamente" é repostagem, não vaga nova.
@@ -173,6 +174,7 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.10.1 | 2026-11-11 | Página pública deslogada (linhas "Cadastre-se agora"/"Join now", sem redirecionar a `/login`) passa a falhar como `login`, não `seletor_nao_encontrado`; observado no DOM real: perfil dedicado sem sessão |
 | 1.12.0 | 2026-12-02 | Com `[busca] ordenar_por_data` (padrão `true`), a busca envia `sortBy=DD`: mais recentes primeiro, para o corte de páginas não perder vagas novas. Antes: relevância (padrão do site). Sem localidade escolhida, envia `location=[busca] localidade_padrao_linkedin` (padrão `Brasil`); antes, sem `location`, o LinkedIn usava a cidade do perfil/IP. Envia também `geoId=[busca] geoid_padrao_linkedin` (padrão `106057199`, Brasil), único parâmetro de local preservado no redirecionamento para `/jobs/search-results/`. Com estado escolhido, envia o `geoId` de `[busca.geoid_linkedin_por_estado]` |
 | 1.12.1 | 2026-12-02 | Depois que uma vaga cai na reserva (abre a URL e sai da lista), as seguintes do lote vão direto à URL, sem esgotar as tentativas do painel; **não verificado** |
+| 1.12.2 | 2026-12-27 | Só lê a descrição depois que o painel é o da vaga clicada (`JobDetails*_<id>` ou `JobMatchRef_<id>`); antes podia gravar a descrição da vaga anterior. Painel que não muda conta como painel que não abriu. Observado no DOM real |
 
 ### Indeed
 

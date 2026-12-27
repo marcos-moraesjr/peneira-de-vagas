@@ -46,6 +46,23 @@ const GROUPS: { titulo: string; intro?: string; fields: Field[] }[] = [
       },
       {
         section: "filtro",
+        key: "min_palavras_exclusao",
+        label: "Palavras excluídas para rejeitar",
+        kind: "slider",
+        min: 1,
+        max: 5,
+        dica: "A vaga só é rejeitada se tiver pelo menos esse número de palavras de exclusão diferentes. 1 = basta uma.",
+      },
+      {
+        section: "filtro",
+        key: "pontos_resgate",
+        label: "Pontos que salvam vaga excluída",
+        kind: "slider",
+        max: 20,
+        dica: "Vaga com palavra de exclusão é considerada mesmo assim se atingir esses pontos. 0 = desligado. Ligado, a busca abre também as vagas com palavra excluída.",
+      },
+      {
+        section: "filtro",
         key: "trecho_max_chars",
         label: "Tamanho máximo da descrição lida (caracteres)",
         kind: "number",

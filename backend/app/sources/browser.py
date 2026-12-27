@@ -61,6 +61,8 @@ class Navigator(Protocol):
 
     def open_detail(self, js: str) -> bool: ...
 
+    def wait_detail(self, js: str) -> bool: ...
+
 
 class PlaywrightNavigator:
     def __init__(self, page, timeout_ms: int, max_tentativas_abertura: int = 1):
@@ -145,6 +147,14 @@ class PlaywrightNavigator:
         if expanded:
             self._page.wait_for_timeout(100)
         return expanded
+
+    def wait_detail(self, js: str) -> bool:
+        """Espera o painel passar a ser o da vaga clicada; False se não passar dentro do tempo limite."""
+        try:
+            self._page.wait_for_function(js, timeout=self._timeout_ms)
+        except PlaywrightTimeout:
+            return False
+        return True
 
     def open_detail(self, js: str) -> bool:
         opened = bool(self._page.evaluate(js))
@@ -322,10 +332,9 @@ class BrowserSource:
         if not open_detail or left_list:
             self._open_checked(navigator, job.link, "detalhe")
             return True
-        script = open_detail.replace("__JOB_ID__", json.dumps(job.id))
         tentativas = self._settings.navegador.max_tentativas_painel
         for attempt in range(tentativas):
-            if navigator.open_detail(script):
+            if self._show_panel(navigator, open_detail, job.id):
                 self._detail_pause()
                 return False
             if attempt + 1 < tentativas:
@@ -335,6 +344,14 @@ class BrowserSource:
             raise SourceLayoutChanged(f"Não abriu o painel da vaga {job.id} em {self.name} após {tentativas} tentativa(s)")
         self._open_checked(navigator, job.link, "detalhe")
         return True
+
+    def _show_panel(self, navigator: Navigator, open_detail: str, job_id: str) -> bool:
+        """Clica no card e, quando o site sabe dizer de quem é o painel, espera o desta vaga."""
+        quoted = json.dumps(job_id)
+        if not navigator.open_detail(open_detail.replace("__JOB_ID__", quoted)):
+            return False
+        ready = getattr(self._site, "detail_ready_js", None)
+        return not ready or navigator.wait_detail(ready.replace("__JOB_ID__", quoted))
 
     def _with_detail(self, navigator: Navigator, job: Job, text: str) -> Job:
         """Troca o trecho pela descrição e, se o site mostra a data no detalhe (LinkedIn), preenche `publicada_em`."""

@@ -170,6 +170,8 @@ def test_pausa_de_detalhe_valida_minimo_e_maximo():
         ("filtro", "peso_titulo", -1),
         ("filtro", "peso_descricao", -1),
         ("filtro", "min_score", -1),
+        ("filtro", "min_palavras_exclusao", 0),
+        ("filtro", "pontos_resgate", -1),
         ("ritmo", "pausa_min_s", -0.5),
         ("ritmo", "rolagem_min_s", -0.5),
         ("navegador", "intervalo_tentativa_painel_s", -1),

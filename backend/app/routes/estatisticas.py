@@ -3,7 +3,7 @@ import sqlite3
 from fastapi import APIRouter, Depends
 
 from ..config import Settings
-from ..deps import get_conn, get_settings
+from ..deps import get_conn, get_settings, get_now
 from ..schemas import DescartadasPage, EstatisticasOut, JobOut
 from ..services import cemiterio, estatisticas, jobs
 
@@ -21,10 +21,21 @@ def listar_descartadas(
     termo: str | None = None,
     limit: int | None = None,
     offset: int = 0,
+    ordenar: str | None = None,
+    direcao: str | None = None,
+    fonte: str | None = None,
+    q: str | None = None,
+    max_dias: int | None = None,
+    local: str | None = None,
+    min_pontos: int | None = None,
     conn: sqlite3.Connection = Depends(get_conn),
     settings: Settings = Depends(get_settings),
+    now=Depends(get_now),
 ) -> dict:
-    return cemiterio.listar(conn, conjunto_id, termo, limit or settings.api.jobs_page_size, offset)
+    return cemiterio.listar(
+        conn, conjunto_id, termo, limit or settings.api.jobs_page_size, offset, ordenar=ordenar, direcao=direcao,
+        fonte=fonte, q=q, corte=jobs.cutoff_date(now(), max_dias), local=local, min_pontos=min_pontos,
+    )
 
 
 @router.post("/descartadas/{descartada_id}/resgatar", response_model=JobOut)

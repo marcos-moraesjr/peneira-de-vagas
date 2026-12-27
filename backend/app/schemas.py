@@ -160,6 +160,8 @@ class ConfigFiltro(BaseModel):
     peso_titulo: int
     peso_descricao: int
     min_score: int
+    min_palavras_exclusao: int
+    pontos_resgate: int
     trecho_max_chars: int
 
 

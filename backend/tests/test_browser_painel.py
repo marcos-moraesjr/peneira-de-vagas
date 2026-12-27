@@ -1,9 +1,12 @@
 """Abertura do painel de detalhe com navegador simulado (sem Chrome e sem rede)."""
 from contextlib import contextmanager
 
+import pytest
+
 from backend.app.sources.browser import BrowserSource, PlaywrightNavigator
+from backend.app.sources.errors import SourceLayoutChanged
 from backend.app.sources.types import Job
-from backend.tests.test_browser_source import ExpandableSite, FakeNavigator
+from backend.tests.test_browser_source import ExpandableSite, FakeNavigator, PanelOnlySite
 
 
 def test_depois_de_navegar_para_uma_vaga_as_seguintes_vao_direto_ao_link_sem_tentar_o_painel(settings):
@@ -52,3 +55,22 @@ def test_painel_volta_a_lista_quando_o_layout_estreito_deixou_a_aba_na_pagina_da
     page.url = "https://br.indeed.com/viewjob?jk=a&from=serp"  # efeito do clique na janela estreita
     assert navigator.open_detail("clicar") is True
     assert page.voltou == 1
+
+
+def test_painel_que_segue_mostrando_outra_vaga_nao_tem_a_descricao_lida(settings):
+    class VerifiedPanelSite(PanelOnlySite):
+        detail_ready_js = "READY __JOB_ID__"
+
+    nav = FakeNavigator({})
+    nav._current = {"detail": "descrição da vaga anterior"}
+    checked = []
+    nav.wait_detail = lambda js: checked.append(js) and False
+
+    @contextmanager
+    def session():
+        yield nav
+
+    source = BrowserSource(VerifiedPanelSite(), settings, session, pause=lambda: None, scroll_pause=lambda: None, sleep=lambda s: None)
+    with pytest.raises(SourceLayoutChanged, match="painel"):
+        source.enrich([Job("2", "Vaga 2", "ACME", "https://site/job/2", "curto", "fake")])
+    assert checked == ['READY "2"'] * settings.navegador.max_tentativas_painel

@@ -53,6 +53,8 @@ class Filtro:
     peso_titulo: int
     peso_descricao: int
     min_score: int
+    min_palavras_exclusao: int
+    pontos_resgate: int
     trecho_max_chars: int
     aceitar_desconhecido: bool
 
@@ -199,6 +201,7 @@ def validate(settings: Settings) -> None:
         "max_termos_busca": settings.busca.max_termos_busca,
         "janela_dias": settings.busca.janela_dias,
         "trecho_max_chars": settings.filtro.trecho_max_chars,
+        "min_palavras_exclusao": settings.filtro.min_palavras_exclusao,
         "poll_interval_ms": settings.api.poll_interval_ms,
         "logs_linhas": settings.api.logs_linhas,
         "max_paginas_por_termo": settings.limites.max_paginas_por_termo,
@@ -217,6 +220,7 @@ def validate(settings: Settings) -> None:
         "peso_titulo": settings.filtro.peso_titulo,
         "peso_descricao": settings.filtro.peso_descricao,
         "min_score": settings.filtro.min_score,
+        "pontos_resgate": settings.filtro.pontos_resgate,
         "pausa_min_s": ritmo.pausa_min_s,
         "rolagem_min_s": ritmo.rolagem_min_s,
         "intervalo_tentativa_painel_s": settings.navegador.intervalo_tentativa_painel_s,

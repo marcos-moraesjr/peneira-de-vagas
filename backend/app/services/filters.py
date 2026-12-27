@@ -38,12 +38,15 @@ class Evaluation:
 class Filter:
     """Um termo casa quando todas as suas palavras aparecem, em qualquer ordem, ignorando plural e gênero."""
 
-    def __init__(self, keywords: list[str], exclusions: list[str], peso_titulo: int, peso_descricao: int, min_score: int):
+    def __init__(self, keywords: list[str], exclusions: list[str], peso_titulo: int, peso_descricao: int, min_score: int,
+                 min_exclusoes: int = 1, pontos_resgate: int = 0):
         self._keywords = [normalize(k) for k in keywords]
         self._exclusions = [normalize(e) for e in exclusions]
         self._peso_titulo = peso_titulo
         self._peso_descricao = peso_descricao
         self._min_score = min_score
+        self._min_exclusoes = min_exclusoes
+        self._pontos_resgate = pontos_resgate  # 0 = sem resgate por pontos
 
     def matched_exclusions(self, titulo: str, trecho: str) -> list[str]:
         """Termos de exclusão (normalizados) que aparecem no título ou no trecho."""
@@ -51,7 +54,14 @@ class Filter:
         return [term for term in self._exclusions if _contains_all_words(text, term)]
 
     def excluded(self, titulo: str, trecho: str) -> bool:
-        return bool(self.matched_exclusions(titulo, trecho))
+        """Barrada: atinge o mínimo de palavras excluídas e não alcança os pontos de resgate."""
+        if len(self.matched_exclusions(titulo, trecho)) < self._min_exclusoes:
+            return False
+        return not self._pontos_resgate or self.score(titulo, trecho) < self._pontos_resgate
+
+    @property
+    def resgata_por_pontos(self) -> bool:
+        return self._pontos_resgate > 0
 
     def evaluate(self, titulo: str, trecho: str) -> Evaluation:
         if self.excluded(titulo, trecho):
