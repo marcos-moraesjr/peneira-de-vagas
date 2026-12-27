@@ -3,7 +3,6 @@ import type { Run } from "../../api/types";
 import { buttonPrimary } from "../../components/ui";
 import { sourceLabel } from "../../lib/failures";
 import { timeAgo } from "../../lib/format";
-import { ESTADOS_BRASILEIROS } from "../../lib/estados";
 import { MODALIDADES } from "../../lib/format";
 
 /** Plataformas que só buscam com o Chrome dedicado aberto (a Gupy usa a API e não precisa). */
@@ -79,8 +78,6 @@ type Props = {
   sources: string[];
   /** `null` = todas as plataformas. */
   onSearch: (sources: string[] | null) => void;
-  estado: string;
-  onEstadoChange: (estado: string) => void;
   modalidade: string;
   onModalidadeChange: (modalidade: string) => void;
   janelaDias: string;
@@ -132,8 +129,6 @@ export function RunBar({
   starting,
   sources,
   onSearch,
-  estado,
-  onEstadoChange,
   modalidade,
   onModalidadeChange,
   janelaDias,
@@ -199,13 +194,6 @@ export function RunBar({
               </label>
             ))}
           </fieldset>
-          <label className={campo}>
-            Estado
-            <select aria-label="Estado da busca" value={estado} onChange={(event) => onEstadoChange(event.target.value)} className={controle}>
-              <option value="">Todos os estados</option>
-              {ESTADOS_BRASILEIROS.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
           <label className={campo}>
             Modalidade
             <select aria-label="Modalidade da busca" value={modalidade} onChange={(event) => onModalidadeChange(event.target.value)} className={controle}>

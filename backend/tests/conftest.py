@@ -7,7 +7,7 @@ from backend.app.config import Settings, load_settings
 from backend.app.db import connect, init_db
 from backend.tests.api_support import StubSource, job, make_client
 
-CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.toml"
+CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.default.toml"  # linha de base fixa; o config.toml é do usuário
 
 
 @pytest.fixture

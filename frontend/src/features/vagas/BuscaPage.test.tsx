@@ -43,14 +43,10 @@ describe("BuscaPage", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/runs")).toBe(true));
   });
 
-  it("envia a localidade escolhida como parte da execução", async () => {
-    const user = userEvent.setup();
-    const { calls } = setup({ jobs: [] });
-    const input = await screen.findByRole("combobox", { name: "Estado da busca" });
-    expect(within(input).getByRole("option", { name: "São Paulo" })).toBeInTheDocument();
-    await user.selectOptions(input, "São Paulo");
-    await user.click(screen.getByRole("button", { name: "Buscar agora" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/api/runs")?.body).toEqual({ fontes: null, localidade: "São Paulo" }));
+  it("a barra de busca não tem estado: ele vem do conjunto", async () => {
+    setup({ jobs: [] });
+    await screen.findByRole("button", { name: "Buscar agora" });
+    expect(screen.queryByRole("combobox", { name: "Estado da busca" })).not.toBeInTheDocument();
   });
 
   it("vem com todas as plataformas marcadas e Buscar agora busca em todas", async () => {

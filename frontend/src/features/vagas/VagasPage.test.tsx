@@ -171,19 +171,6 @@ describe("VagasPage", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/api/runs")?.body).toEqual({ fontes: null, janela_dias: 7 }));
   });
 
-  it("aplica o estado da busca também à lista para não exibir vagas antigas de outras UFs", async () => {
-    const user = userEvent.setup();
-    const { calls } = setup({ jobs: [makeJob(1)] });
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Estado da busca" }), "São Paulo");
-    await user.click(screen.getByRole("button", { name: "Buscar agora" }));
-
-    await waitFor(() => {
-      const last = [...calls].reverse().find((c) => c.path.startsWith("/api/jobs?"));
-      expect(last?.path).toContain("local=S%C3%A3o+Paulo");
-    });
-    expect(calls.find((c) => c.method === "POST" && c.path === "/api/runs")?.body).toEqual({ fontes: null, localidade: "São Paulo" });
-  });
-
   it("a busca por título ou empresa vem antes do filtro de local e ocupa a largura da coluna", async () => {
     setup({ jobs: [makeJob(1)] });
     await screen.findByRole("link", { name: "Engenheiro Mecânico 1" });

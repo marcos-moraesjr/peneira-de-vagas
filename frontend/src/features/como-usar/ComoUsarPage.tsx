@@ -92,7 +92,8 @@ export function ComoUsarPage() {
           <p>
             As palavras-chave vivem em <strong>Conjuntos de busca</strong> (no topo da aba Parâmetros de busca), por exemplo
             um por área ou cargo. Só o conjunto ativo é editado e buscado. Crie um conjunto vazio ou copie as palavras de
-            outro, ative, renomeie ou exclua pela tabela. Cada conjunto guarda as próprias vagas e a própria pontuação.
+            outro, ative, renomeie ou exclua pela tabela. Cada conjunto guarda as próprias vagas e a própria pontuação, e pode ter
+            o próprio <strong>Estado da busca</strong> (sem estado, a busca não restringe o local).
           </p>
           <p>
             Na aba Buscar vagas, a <strong>Sequência de conjuntos</strong> busca vários conjuntos de uma vez, na ordem
@@ -103,7 +104,7 @@ export function ComoUsarPage() {
 
         <Step title="Busque">
           <p>
-            Em Buscar vagas, marque as plataformas e, se quiser, restrinja o <strong>Estado</strong>, a{" "}
+            Em Buscar vagas, marque as plataformas e, se quiser, restrinja a{" "}
             <strong>Modalidade</strong> (remoto, híbrido ou presencial) e a <strong>Janela de recência</strong> (em dias;
             vale só para aquela busca). Depois clique em <strong>Buscar agora</strong>. O andamento de cada fonte e o
             conjunto em busca aparecem na tela (aguardando, buscando, concluída, falhou). Uma busca por vez, em ritmo
@@ -156,6 +157,15 @@ export function ComoUsarPage() {
           </p>
         </Step>
       </ol>
+
+      <section className={`${card} space-y-2 text-sm text-grafite-700`}>
+        <h3 className="text-base font-semibold text-grafite-900">Estatísticas e cemitério</h3>
+        <p>
+          A aba Estatísticas mostra, por execução ou somando todas, quantas vagas cada filtro descartou. A sub-aba
+          Cemitério lista as barradas só por palavra de exclusão, da maior para a menor pontuação; clique em{" "}
+          <strong>Resgatar</strong> para a vaga voltar à lista como nova.
+        </p>
+      </section>
 
       <section className={`${card} space-y-2`}>
         <h3 className="text-base font-semibold text-grafite-900">Se alguma fonte falhar</h3>

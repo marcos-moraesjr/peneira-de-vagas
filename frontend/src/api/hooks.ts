@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "./client";
-import type { Atualizacao, BrowserStatus, Config, Conjunto, Health, Job, JobsPage, Keyword, KeywordType, Logs, Run, Scanner } from "./types";
+import type { Atualizacao, BrowserStatus, Config, Conjunto, DescartadasPage, Estatisticas, Health, Job, JobsPage, Keyword, KeywordType, Logs, Run, Scanner } from "./types";
 
 export function useHealth() {
   return useQuery({ queryKey: ["health"], queryFn: () => apiGet<Health>("/api/health") });
@@ -53,6 +53,10 @@ export function useAddConjunto() {
 
 export function useRenameConjunto() {
   return useConjuntoMutation(({ id, nome }: { id: number; nome: string }) => apiSend<Conjunto>("PATCH", `/api/conjuntos/${id}`, { nome }));
+}
+
+export function useSetConjuntoEstado() {
+  return useConjuntoMutation(({ id, estado }: { id: number; estado: string }) => apiSend<Conjunto>("PUT", `/api/conjuntos/${id}/estado`, { estado }));
 }
 
 export function useCopyConjunto() {
@@ -305,5 +309,45 @@ export function useClearLogs() {
   return useMutation({
     mutationFn: () => apiSend<{ execucoes_removidas: number }>("DELETE", "/api/logs"),
     onSuccess: () => client.invalidateQueries({ queryKey: ["logs"] }),
+  });
+}
+
+/** Contadores de uma execução (`runId`) ou somados de todas (de um conjunto, se `conjuntoId`). */
+export function useEstatisticas(runId: number | undefined, conjuntoId: number | undefined, live: boolean, enabled: boolean) {
+  const pollMs = useConfig().data?.api.poll_interval_ms;
+  const params = new URLSearchParams();
+  if (runId !== undefined) params.set("run_id", String(runId));
+  if (conjuntoId !== undefined) params.set("conjunto_id", String(conjuntoId));
+  const query = params.toString();
+  return useQuery({
+    queryKey: ["estatisticas", runId ?? "todas", conjuntoId ?? "todos"],
+    queryFn: () => apiGet<Estatisticas>(query ? `/api/estatisticas?${query}` : "/api/estatisticas"),
+    enabled,
+    refetchInterval: live && pollMs ? pollMs : false,
+  });
+}
+
+export function useDescartadas(conjuntoId: number | undefined, termo: string, page: number) {
+  const pageSize = useConfig().data?.api.jobs_page_size;
+  const params = new URLSearchParams();
+  if (conjuntoId !== undefined) params.set("conjunto_id", String(conjuntoId));
+  if (termo) params.set("termo", termo);
+  if (pageSize) params.set("limit", String(pageSize));
+  if (pageSize && page > 1) params.set("offset", String(pageSize * (page - 1)));
+  return useQuery({
+    queryKey: ["descartadas", conjuntoId ?? "todos", termo, page, pageSize],
+    queryFn: () => apiGet<DescartadasPage>(`/api/descartadas?${params}`),
+    enabled: pageSize !== undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Tira a vaga do cemitério e a devolve à lista como nova. */
+export function useResgatar() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiSend<Job>("POST", `/api/descartadas/${id}/resgatar`),
+    onSettled: () =>
+      Promise.all([client.invalidateQueries({ queryKey: ["descartadas"] }), client.invalidateQueries({ queryKey: ["jobs"] })]),
   });
 }

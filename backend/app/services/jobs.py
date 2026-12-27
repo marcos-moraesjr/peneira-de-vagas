@@ -3,7 +3,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from ..errors import DomainError, NotFound
-from . import conjuntos, runs
+from . import cemiterio, conjuntos, runs
 from .filters import normalize
 from .localizacao import UF_NOMES, split_localidade
 from .run_service import build_filter
@@ -87,6 +87,8 @@ SORT_COLUMNS = {
     "encontrada_em": "encontrada_em",
     "fonte": "fonte",
     "pontos": "pontos",
+    "candidatada_em": "candidatada_em",
+    "excluida_em": "excluida_em",
 }
 DIRECTIONS = ("asc", "desc")
 
@@ -141,13 +143,22 @@ def update_job(conn, job_id: int, visto: bool | None, excluida: bool | None, can
     conn.commit()
     if cursor.rowcount == 0:
         raise NotFound(f"Vaga inexistente: id={job_id}")
-    return _to_dict(conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
+    return get_job(conn, job_id)
+
+
+def get_job(conn, job_id: int) -> dict:
+    row = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if row is None:
+        raise NotFound(f"Vaga inexistente: id={job_id}")
+    return _to_dict(row)
 
 
 def clear_all(conn, conjunto_id: int | None = None) -> int:
     """Apaga as vagas (vistas e novas) do conjunto pedido (padrão: o ativo); recusa durante uma execução. Voltam como novas se reaparecerem."""
     runs.ensure_idle(conn)
-    removidas = conn.execute("DELETE FROM jobs WHERE conjunto_id=?", (resolve_conjunto(conn, conjunto_id),)).rowcount
+    alvo = resolve_conjunto(conn, conjunto_id)
+    conn.execute("DELETE FROM descartadas WHERE conjunto_id=?", (alvo,))
+    removidas = conn.execute("DELETE FROM jobs WHERE conjunto_id=?", (alvo,)).rowcount
     conn.commit()
     return removidas
 
@@ -172,12 +183,15 @@ def recalcular_pontuacao(conn, settings) -> dict:
     mudaram, total = [], 0
     for conjunto in conn.execute("SELECT id FROM conjuntos").fetchall():
         _, flt = build_filter(conn, settings, conjunto["id"])
-        rows = conn.execute("SELECT id, titulo, trecho, pontos FROM jobs WHERE conjunto_id=?", (conjunto["id"],)).fetchall()
+        rows = conn.execute("SELECT id, titulo, trecho, pontos, resgatada FROM jobs WHERE conjunto_id=?", (conjunto["id"],)).fetchall()
         total += len(rows)
         for row in rows:
-            novo = flt.evaluate(row["titulo"], row["trecho"]).score
+            # resgatada tem palavra de exclusão por definição: pontua ignorando-a
+            avaliar = flt.score if row["resgatada"] else lambda t, c: flt.evaluate(t, c).score
+            novo = avaliar(row["titulo"], row["trecho"])
             if novo != row["pontos"]:
                 mudaram.append((novo, row["id"]))
+        cemiterio.recalcular(conn, flt, conjunto["id"])
     conn.executemany("UPDATE jobs SET pontos=? WHERE id=?", mudaram)
     conn.commit()
     return {"atualizadas": len(mudaram), "total": total}

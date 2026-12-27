@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useActivateConjunto, useAddConjunto, useConjuntos, useCopyConjunto, useDeleteConjunto, useRenameConjunto } from "../api/hooks";
+import { useActivateConjunto, useAddConjunto, useConjuntos, useCopyConjunto, useDeleteConjunto, useRenameConjunto, useSetConjuntoEstado } from "../api/hooks";
+import { ESTADOS_BRASILEIROS } from "../lib/estados";
 import { buttonDanger, buttonSecondary, card, inputClass, label } from "./ui";
 
 type EditState = { id: number; mode: "rename" | "copy"; name: string } | null;
@@ -11,6 +12,7 @@ export function ConjuntosPanel() {
   const remove = useDeleteConjunto();
   const rename = useRenameConjunto();
   const copy = useCopyConjunto();
+  const setEstado = useSetConjuntoEstado();
   const [nome, setNome] = useState("");
   const [origem, setOrigem] = useState("");
   const [edicao, setEdicao] = useState<EditState>(null);
@@ -58,12 +60,12 @@ export function ConjuntosPanel() {
     <section className={`${card} p-3!`} aria-label="Conjuntos de busca">
       <div className="mb-2">
         <h2 className="text-sm font-semibold text-grafite-900">Conjuntos de busca</h2>
-        <p className="text-xs text-grafite-500">A busca usa só o conjunto ativo, com as palavras-chave (da busca e de ranking) e exclusões dele.</p>
+        <p className="text-xs text-grafite-500">A busca usa só o conjunto ativo, com as palavras-chave (da busca e de ranking) e exclusões dele. Sem estado, o conjunto não restringe o local.</p>
       </div>
       <div className="overflow-x-auto rounded-botao border border-linha">
         <table className="w-full min-w-0 text-left" aria-label="Conjuntos de busca">
           <thead className="border-b border-linha bg-linha-2 text-rotulo uppercase text-grafite-500">
-            <tr><th scope="col" className="w-28 px-3 py-1">Uso</th><th scope="col" className="px-3 py-1">Nome do conjunto</th><th scope="col" className="w-48 px-3 py-1">Ações</th></tr>
+            <tr><th scope="col" className="w-28 px-3 py-1">Uso</th><th scope="col" className="px-3 py-1">Nome do conjunto</th><th scope="col" className="w-56 px-3 py-1">Estado da busca</th><th scope="col" className="w-48 px-3 py-1">Ações</th></tr>
           </thead>
           <tbody className="divide-y divide-linha">
             {items.map((conjunto) => {
@@ -84,6 +86,12 @@ export function ConjuntosPanel() {
                         <button type="button" onClick={() => setEdicao(null)} className={`${buttonSecondary} px-2.5 py-0.5! text-xs`}>Cancelar</button>
                       </form>
                     ) : <button type="button" onClick={() => startEdit(conjunto.id, "rename")} className="font-semibold text-grafite-900 underline decoration-linha-2 underline-offset-4 hover:decoration-grafite-900" aria-label={`Editar ${conjunto.nome}`}>{conjunto.nome}</button>}
+                  </td>
+                  <td className="px-3 py-0.5">
+                    <select aria-label={`Estado da busca de ${conjunto.nome}`} value={conjunto.estado} onChange={(event) => { setError(null); setEstado.mutate({ id: conjunto.id, estado: event.target.value }, { onError: fail }); }} className={`${inputClass} w-full py-0.5!`}>
+                      <option value="">Sem estado</option>
+                      {ESTADOS_BRASILEIROS.map((item) => <option key={item} value={item}>{item}</option>)}
+                    </select>
                   </td>
                   <td className="px-3 py-0.5">
                     {!editing && <button type="button" onClick={() => deleteConjunto(conjunto.id, conjunto.nome)} disabled={items.length <= 1} title={items.length <= 1 ? "É preciso manter pelo menos um conjunto" : undefined} className={`${buttonDanger} px-2.5 py-0.5! text-xs`} aria-label={`Excluir ${conjunto.nome}`}>Excluir</button>}

@@ -603,6 +603,195 @@
         }
       }
     },
+    "/api/estatisticas": {
+      "get": {
+        "summary": "Resumo",
+        "operationId": "resumo_api_estatisticas_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "conjunto_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Conjunto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstatisticasOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/descartadas": {
+      "get": {
+        "summary": "Listar Descartadas",
+        "operationId": "listar_descartadas_api_descartadas_get",
+        "parameters": [
+          {
+            "name": "conjunto_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Conjunto Id"
+            }
+          },
+          {
+            "name": "termo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termo"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DescartadasPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/descartadas/{descartada_id}/resgatar": {
+      "post": {
+        "summary": "Resgatar",
+        "operationId": "resgatar_api_descartadas__descartada_id__resgatar_post",
+        "parameters": [
+          {
+            "name": "descartada_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Descartada Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/keywords": {
       "get": {
         "summary": "List Keywords",
@@ -947,6 +1136,55 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/conjuntos/{conjunto_id}/estado": {
+      "put": {
+        "summary": "Set Estado Conjunto",
+        "operationId": "set_estado_conjunto_api_conjuntos__conjunto_id__estado_put",
+        "parameters": [
+          {
+            "name": "conjunto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Conjunto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConjuntoEstadoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConjuntoOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -1508,6 +1746,19 @@
         ],
         "title": "ConfigRitmo"
       },
+      "ConjuntoEstadoIn": {
+        "properties": {
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "title": "ConjuntoEstadoIn"
+      },
       "ConjuntoIn": {
         "properties": {
           "nome": {
@@ -1534,15 +1785,418 @@
           "ativo": {
             "type": "boolean",
             "title": "Ativo"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
           }
         },
         "type": "object",
         "required": [
           "id",
           "nome",
-          "ativo"
+          "ativo",
+          "estado"
         ],
         "title": "ConjuntoOut"
+      },
+      "ContadoresFonteOut": {
+        "properties": {
+          "lidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lidas"
+          },
+          "abertas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abertas"
+          },
+          "aprovadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprovadas"
+          },
+          "novas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Novas"
+          },
+          "ja_conhecidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ja Conhecidas"
+          },
+          "excluidas_palavra": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluidas Palavra"
+          },
+          "excluidas_local": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluidas Local"
+          },
+          "excluidas_modalidade": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluidas Modalidade"
+          },
+          "abaixo_pontos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abaixo Pontos"
+          },
+          "fonte": {
+            "type": "string",
+            "title": "Fonte"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lidas",
+          "abertas",
+          "aprovadas",
+          "novas",
+          "ja_conhecidas",
+          "excluidas_palavra",
+          "excluidas_local",
+          "excluidas_modalidade",
+          "abaixo_pontos",
+          "fonte"
+        ],
+        "title": "ContadoresFonteOut"
+      },
+      "ContadoresOut": {
+        "properties": {
+          "lidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lidas"
+          },
+          "abertas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abertas"
+          },
+          "aprovadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprovadas"
+          },
+          "novas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Novas"
+          },
+          "ja_conhecidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ja Conhecidas"
+          },
+          "excluidas_palavra": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluidas Palavra"
+          },
+          "excluidas_local": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluidas Local"
+          },
+          "excluidas_modalidade": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluidas Modalidade"
+          },
+          "abaixo_pontos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abaixo Pontos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lidas",
+          "abertas",
+          "aprovadas",
+          "novas",
+          "ja_conhecidas",
+          "excluidas_palavra",
+          "excluidas_local",
+          "excluidas_modalidade",
+          "abaixo_pontos"
+        ],
+        "title": "ContadoresOut"
+      },
+      "DescartadaOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "conjunto_id": {
+            "type": "integer",
+            "title": "Conjunto Id"
+          },
+          "conjunto": {
+            "type": "string",
+            "title": "Conjunto"
+          },
+          "fonte": {
+            "type": "string",
+            "title": "Fonte"
+          },
+          "id_da_vaga": {
+            "type": "string",
+            "title": "Id Da Vaga"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "empresa": {
+            "type": "string",
+            "title": "Empresa"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "localidade": {
+            "type": "string",
+            "title": "Localidade"
+          },
+          "modalidade": {
+            "type": "string",
+            "title": "Modalidade"
+          },
+          "publicada_em": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicada Em"
+          },
+          "termos_exclusao": {
+            "type": "string",
+            "title": "Termos Exclusao"
+          },
+          "pontos": {
+            "type": "integer",
+            "title": "Pontos"
+          },
+          "parcial": {
+            "type": "boolean",
+            "title": "Parcial"
+          },
+          "descartada_em": {
+            "type": "string",
+            "title": "Descartada Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "conjunto_id",
+          "conjunto",
+          "fonte",
+          "id_da_vaga",
+          "titulo",
+          "empresa",
+          "link",
+          "localidade",
+          "modalidade",
+          "publicada_em",
+          "termos_exclusao",
+          "pontos",
+          "parcial",
+          "descartada_em"
+        ],
+        "title": "DescartadaOut"
+      },
+      "DescartadasPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DescartadaOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "termos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Termos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "termos"
+        ],
+        "title": "DescartadasPage"
+      },
+      "EstatisticasOut": {
+        "properties": {
+          "fontes": {
+            "items": {
+              "$ref": "#/components/schemas/ContadoresFonteOut"
+            },
+            "type": "array",
+            "title": "Fontes"
+          },
+          "total": {
+            "$ref": "#/components/schemas/ContadoresOut"
+          },
+          "duplicadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicadas"
+          },
+          "execucoes": {
+            "type": "integer",
+            "title": "Execucoes"
+          },
+          "execucoes_sem_dados": {
+            "type": "integer",
+            "title": "Execucoes Sem Dados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fontes",
+          "total",
+          "duplicadas",
+          "execucoes",
+          "execucoes_sem_dados"
+        ],
+        "title": "EstatisticasOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1964,17 +2618,6 @@
               }
             ],
             "title": "Fontes"
-          },
-          "localidade": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Localidade"
           },
           "modalidade": {
             "anyOf": [

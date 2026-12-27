@@ -83,7 +83,7 @@ def test_nao_remove_o_unico_conjunto_nem_um_inexistente(conn):
 def test_renomear_conjunto_mantem_palavras_e_ativo(conn, settings):
     padrao = conjuntos.list_all(conn)[0]
     renomeado = conjuntos.rename(conn, settings, padrao["id"], "  Engenharia   mecânica ")
-    assert renomeado == {"id": padrao["id"], "nome": "Engenharia mecânica", "ativo": True}
+    assert renomeado == {"id": padrao["id"], "nome": "Engenharia mecânica", "ativo": True, "estado": ""}
     assert [(c["nome"], c["ativo"]) for c in conjuntos.list_all(conn)] == [("Engenharia mecânica", True)]
     assert [k["termo"] for k in keywords.list_all(conn, "busca")] == ["Engenheiro Mecânico"]
 

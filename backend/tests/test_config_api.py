@@ -164,6 +164,8 @@ def test_restaurar_padroes_regrava_os_valores_do_arquivo_de_padroes(settings, ar
     assert em_vigor["ritmo"]["pausa_max_s"] == load_settings(padroes).ritmo.pausa_max_s != 9.0
     texto = arquivo.read_text(encoding="utf-8")
     assert "min_score = 7" in texto and "# pausa ao rolar a lista" in texto
+    # o arquivo regravado precisa continuar carregando na próxima subida do backend
+    assert load_settings(arquivo).busca.geoid_linkedin_por_estado == settings.busca.geoid_linkedin_por_estado
 
 
 def test_restaurar_padroes_durante_uma_busca_devolve_409(settings, arquivo):

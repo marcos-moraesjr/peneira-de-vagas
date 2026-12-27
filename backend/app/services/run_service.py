@@ -4,6 +4,7 @@ import sqlite3
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date
 from typing import Protocol
 
@@ -12,9 +13,9 @@ from ..config import Settings
 from ..errors import DomainError
 from ..sources.errors import SourceEmpty, SourceError
 from ..sources.types import Job
-from . import conjuntos, keywords, logs, runs, scanners
+from . import conjuntos, duplicadas, keywords, logs, runs, scanners
+from .coleta import Coleta
 from .filters import Filter, normalize
-from .localizacao import passes_localidade, passes_modalidade
 from .scanners import Manifest
 
 log = logging.getLogger(__name__)
@@ -48,59 +49,15 @@ def _update_source(conn: sqlite3.Connection, run_id: int, fonte: str, **fields) 
     conn.commit()
 
 
-def _approve(jobs: list[Job], flt: Filter, settings: Settings) -> tuple[list[Job], dict[str, int]]:
-    """Palavras-chave/exclusões (título e trecho) e, igual para todas as fontes, localidade e modalidade da config."""
-    busca, aceitar = settings.busca, settings.filtro.aceitar_desconhecido
-    approved, scores = [], {}
-    for job in jobs:
-        result = flt.evaluate(job.titulo, job.trecho)
-        if (
-            result.approved
-            and passes_localidade(job.localidade, job.modalidade, busca.localidades, aceitar)
-            and passes_modalidade(job.modalidade, busca.modalidade, aceitar)
-        ):
-            approved.append(job)
-            scores[job.id] = result.score
-    return approved, scores
-
-
-def _pre_approve(jobs: list[Job], flt: Filter, settings: Settings) -> list[Job]:
-    """Triagem pela lista (título e trecho do card): só exclusões, localidade e modalidade. A pontuação fica para
-    depois do detalhe, porque o card quase não traz texto e cortaria vagas cujas palavras só estão na descrição."""
-    busca, aceitar = settings.busca, settings.filtro.aceitar_desconhecido
-    return [
-        job
-        for job in jobs
-        if not flt.excluded(job.titulo, job.trecho)
-        and passes_localidade(job.localidade, job.modalidade, busca.localidades, aceitar)
-        and passes_modalidade(job.modalidade, busca.modalidade, aceitar)
-    ]
-
-
 def _run_source(conn, settings, source: Source, termos, flt, conjunto_id: int, run_id: int, now: str) -> None:
-    local_filter = getattr(source, "local_filter", True)
-    # retomada: contadores e posição já gravados na linha da fonte (zeros numa execução nova)
+    # retomada: lidas e posição já gravadas na linha da fonte (zeros numa execução nova)
     saved = conn.execute(
-        "SELECT lidas, aprovadas, novas, termo_pos, pagina_pos FROM run_sources WHERE run_id=? AND fonte=?", (run_id, source.name)
+        "SELECT lidas, termo_pos, pagina_pos FROM run_sources WHERE run_id=? AND fonte=?", (run_id, source.name)
     ).fetchone()
-    lidas_antes = saved["lidas"]
-    lidas, aprovadas, novas = 0, saved["aprovadas"], saved["novas"]
-
-    def save(job: Job) -> None:
-        """Avalia a vaga com o detalhe (pontuação completa) e grava assim que ele é lido, para aparecer na lista antes de a fonte terminar."""
-        nonlocal aprovadas, novas
-        ok, pontos = _approve([job], flt, settings) if local_filter else ([job], {})
-        aprovadas += len(ok)
-        novas += db.insert_new_jobs(conn, ok, pontos, run_id, now, conjunto_id)
-
-    def select_page(page: list[Job]) -> list[Job]:
-        """Triagem e deduplicação da página antes de abrir os detalhes."""
-        nonlocal aprovadas, lidas
-        lidas += len(page)
-        candidates = _pre_approve(page, flt, settings) if local_filter else page
-        unknown = db.filter_unknown(conn, candidates, conjunto_id)
-        aprovadas += len(candidates) - len(unknown)
-        return unknown
+    coleta = Coleta(
+        conn, settings, flt, source.name,
+        filtrar=getattr(source, "local_filter", True), conjunto_id=conjunto_id, run_id=run_id, agora=now,
+    )
 
     def checkpoint(termo: int, pagina: int) -> None:
         """Próxima posição a abrir, gravada a cada página concluída: é daqui que a retomada recomeça."""
@@ -110,24 +67,21 @@ def _run_source(conn, settings, source: Source, termos, flt, conjunto_id: int, r
     try:
         if callable(search_and_enrich):
             jobs = search_and_enrich(
-                termos, select_page, on_job=save, inicio=(saved["termo_pos"], saved["pagina_pos"]), on_page=checkpoint
+                termos, coleta.selecionar, on_job=coleta.salvar, inicio=(saved["termo_pos"], saved["pagina_pos"]), on_page=checkpoint
             )
         else:
             jobs = source.search(termos)
             if not jobs:
                 raise SourceEmpty("A fonte não devolveu nenhuma vaga")
-            candidates = _pre_approve(jobs, flt, settings) if local_filter else jobs
-            unknown = db.filter_unknown(conn, candidates, conjunto_id)
-            aprovadas += len(candidates) - len(unknown)
-            source.enrich(unknown, on_job=save)
+            source.enrich(coleta.selecionar(jobs), on_job=coleta.salvar)
     except SourceError:
         # o que já foi lido e gravado antes da falha continua contado na linha da fonte
-        _update_source(conn, run_id, source.name, lidas=lidas_antes + lidas, aprovadas=aprovadas, novas=novas)
+        _update_source(conn, run_id, source.name, lidas=saved["lidas"] + coleta.lidas, **coleta.contadores)
         raise
-    total_lidas = lidas_antes + (lidas if callable(search_and_enrich) else len(jobs))
+    total_lidas = saved["lidas"] + (coleta.lidas if callable(search_and_enrich) else len(jobs))
     if not total_lidas:  # na retomada, `jobs` só traz o trecho refeito; vazio de verdade é nada lido em nenhum momento
         raise SourceEmpty("A fonte não devolveu nenhuma vaga")
-    _update_source(conn, run_id, source.name, status="ok", lidas=total_lidas, aprovadas=aprovadas, novas=novas)
+    _update_source(conn, run_id, source.name, status="ok", lidas=total_lidas, **coleta.contadores)
 
 
 def _warn_scanners_to_redo(conn: sqlite3.Connection, settings: Settings, manifest: Manifest, now: str) -> None:
@@ -160,6 +114,8 @@ def execute_run(
             else:
                 for source in sources:
                     _run_isolated(conn, settings, source, termos, flt, conjunto_id, run_id, now)
+            marcadas = duplicadas.excluir_duplicadas(conn, conjunto_id, now())
+            conn.execute("UPDATE runs SET duplicadas=COALESCE(duplicadas, 0)+? WHERE id=?", (marcadas, run_id))
             conn.execute("UPDATE runs SET status='concluida', fim=? WHERE id=?", (now(), run_id))
             conn.commit()
             if manifest:
@@ -206,6 +162,22 @@ def _blocked(conn: sqlite3.Connection, run_id: int) -> bool:
     return row is not None
 
 
+SourcesFor = Callable[[Settings], list[Source]]
+
+
+def _busca_do_conjunto(settings: Settings, sources: list[Source], estado: str, sources_for: SourcesFor | None):
+    """Config e fontes da busca de um conjunto: sem estado, as da largada; com estado, a config busca só nele."""
+    if not estado:
+        return settings, sources
+    run_settings = replace(settings, busca=replace(settings.busca, localidades=[estado]))
+    return run_settings, sources_for(run_settings) if sources_for else sources
+
+
+def _parametros_do_conjunto(parametros: dict | None, conjunto_id: int, estado: str) -> dict:
+    """Parâmetros gravados na execução do conjunto (a retomada refaz a busca com eles); sem estado, `localidade` fica nula."""
+    return {**(parametros or {}), "conjunto_id": conjunto_id, "localidade": estado or None}
+
+
 def execute_sequence(
     settings: Settings,
     run_id: int,
@@ -214,17 +186,22 @@ def execute_sequence(
     now: Callable[[], str],
     manifest: Manifest | None = None,
     parametros: dict | None = None,
+    sources_for: SourcesFor | None = None,
 ) -> None:
-    """Roda um conjunto por execução, na ordem pedida; cada um tem a própria linha no histórico."""
+    """Roda um conjunto por execução, na ordem pedida; cada um tem a própria linha no histórico.
+
+    O conjunto com estado definido busca nesse estado: a config e as fontes são refeitas (`sources_for`) para ele."""
     conn = db.connect(settings.geral.db_path)
     try:
         for position, conjunto_id in enumerate(conjunto_ids):
+            estado = conjuntos.estado_of(conn, conjunto_id)
+            run_settings, run_sources = _busca_do_conjunto(settings, sources, estado, sources_for)
             if position:
                 run_id = db.create_run(
-                    conn, [source.name for source in sources], now(), manifest.versions() if manifest else None,
-                    conjuntos.name_of(conn, conjunto_id), {**(parametros or {}), "conjunto_id": conjunto_id},
+                    conn, [source.name for source in run_sources], now(), manifest.versions() if manifest else None,
+                    conjuntos.name_of(conn, conjunto_id), _parametros_do_conjunto(parametros, conjunto_id, estado),
                 )
-            execute_run(settings, run_id, sources, now, manifest, conjunto_id)
+            execute_run(run_settings, run_id, run_sources, now, manifest, conjunto_id)
             if _blocked(conn, run_id):
                 log.warning("Sequência interrompida: fonte bloqueada no conjunto %s", conjuntos.name_of(conn, conjunto_id))
                 return
@@ -241,11 +218,12 @@ def start_run(
     manifest: Manifest | None = None,
     conjunto_ids: list[int] | None = None,
     parametros: dict | None = None,
+    sources_for: SourcesFor | None = None,
 ) -> int:
     """Valida, abre a execução (uma por vez) e a dispara em segundo plano, gravando a versão de cada scanner.
 
     Com `conjunto_ids`, roda uma execução por conjunto, em sequência; devolve o id da primeira.
-    `parametros` (`localidade`, `modalidade`, `janela_dias`) ficam gravados na execução, junto com o conjunto, para a retomada."""
+    `parametros` (`modalidade`, `janela_dias`) e o estado do conjunto ficam gravados na execução para a retomada."""
     ids = conjunto_ids or [conjuntos.active_id(conn)]
     if len(set(ids)) != len(ids):
         raise DomainError("Conjunto repetido na sequência")
@@ -253,10 +231,12 @@ def start_run(
         if not keywords.list_all(conn, "busca", conjunto_id):
             raise DomainError(f"Adicione ao menos uma palavra-chave para buscar no conjunto {conjuntos.name_of(conn, conjunto_id)!r}")
     versions = manifest.versions() if manifest else None
+    primeiro_estado = conjuntos.estado_of(conn, ids[0])
     run_id = db.create_run(
-        conn, [source.name for source in sources], now(), versions, conjuntos.name_of(conn, ids[0]), {**(parametros or {}), "conjunto_id": ids[0]}
+        conn, [source.name for source in sources], now(), versions, conjuntos.name_of(conn, ids[0]),
+        _parametros_do_conjunto(parametros, ids[0], primeiro_estado),
     )
-    spawn(lambda: execute_sequence(settings, run_id, ids, sources, now, manifest, parametros))
+    spawn(lambda: execute_sequence(settings, run_id, ids, sources, now, manifest, parametros, sources_for))
     return run_id
 
 

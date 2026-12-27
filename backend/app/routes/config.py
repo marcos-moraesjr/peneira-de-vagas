@@ -18,6 +18,8 @@ def _editable_values(settings: Settings) -> dict:
     # Proteção operacional fixa: o teto de consultas não é ajustável pela API/tela.
     values["busca"].pop("max_termos_busca")
     values["busca"].pop("keyword_max_length")
+    # Tabela de referência (subtabela no TOML), fora da tela: regravá-la como valor de linha corrompe o arquivo.
+    values["busca"].pop("geoid_linkedin_por_estado")
     return values
 
 

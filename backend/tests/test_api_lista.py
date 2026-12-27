@@ -1,4 +1,9 @@
+from itertools import count
+
 import pytest
+from fastapi.testclient import TestClient
+
+from backend.app.main import create_app
 
 from backend.app.sources.types import Job
 from backend.tests.api_support import StubSource, make_client
@@ -33,6 +38,21 @@ def test_ordena_por_data_de_publicacao_e_vagas_sem_data_ficam_no_fim_nas_duas_di
 def test_ordenacao_vale_na_paginacao(client_ordenacao):
     pagina2 = titulos(client_ordenacao, "ordenar=localidade&direcao=asc&limit=1&offset=1")
     assert pagina2 == ["Engenheiro Mecânico 2"]  # ordem: '' (sem local), Campinas, Recife
+
+
+@pytest.mark.parametrize("campo,coluna,filtro", [("excluida", "excluida_em", "excluidas=true"), ("candidatada", "candidatada_em", "candidatadas=true")])
+def test_ordena_por_data_hora_de_exclusao_e_de_candidatura(settings, campo, coluna, filtro):
+    minutos = count()
+    relogio = lambda: f"2026-10-14T12:{next(minutos):02d}:00+00:00"  # cada chamada avança um minuto
+    vagas = [Job(str(i), f"Engenheiro Mecânico {i}", "ACME", f"https://x/{i}", "", "stub") for i in (1, 2, 3)]
+    app = create_app(settings, sources_factory=lambda: [StubSource(jobs=vagas)], spawn=lambda fn: fn(), now=relogio)
+    with TestClient(app) as client:
+        client.post("/api/runs")
+        ids = {j["titulo"]: j["id"] for j in client.get("/api/jobs").json()["items"]}
+        for titulo in ("Engenheiro Mecânico 2", "Engenheiro Mecânico 3", "Engenheiro Mecânico 1"):
+            client.patch(f"/api/jobs/{ids[titulo]}", json={campo: True})
+        assert titulos(client, f"{filtro}&ordenar={coluna}&direcao=asc") == ["Engenheiro Mecânico 2", "Engenheiro Mecânico 3", "Engenheiro Mecânico 1"]
+        assert titulos(client, f"{filtro}&ordenar={coluna}&direcao=desc") == ["Engenheiro Mecânico 1", "Engenheiro Mecânico 3", "Engenheiro Mecânico 2"]
 
 
 def test_ordenacao_invalida_devolve_422_com_valor_e_esperado(client_ordenacao):

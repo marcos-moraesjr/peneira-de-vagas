@@ -68,6 +68,7 @@ com hash aleatório, mas nenhum é garantido. O alerta "zero vagas lidas" é a d
 | ID estável | `componentkey="job-card-component-ref-<id>"` no card | `data-jk` no link do título | `id` numérico |
 | Data da vaga | texto relativo, só no detalhe | não há no card nem no painel | `publishedDate` ISO |
 | Filtro de recência | `f_TPR=r86400` (confirmado) | `fromage=1` (**não confirmado**) | não existe; filtro local (`janela_dias`) |
+| Ordenação | `sortBy=DD` (data) com `[busca] ordenar_por_data`; sem ele, relevância | `sort=date` com `[busca] ordenar_por_data`; sem ele, relevância | não se aplica |
 | Paginação | `start=` (25 em 25) | `start=` (10 em 10) | `limit` + `offset` |
 
 Em todas, a recência e a deduplicação pelo ID (SQLite) decidem o que é vaga nova; as palavras-chave trazem ruído
@@ -170,6 +171,8 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.9.4 | 2026-10-15 | Referência da documentação migrada para este arquivo; sem mudança de comportamento |
 | 1.10.0 | 2026-10-19 | Retomada de onde parou: `search_and_enrich` aceita `inicio` (termo, página) e avisa `on_page` com a próxima posição a cada página concluída; sem mudança de seletores |
 | 1.10.1 | 2026-11-11 | Página pública deslogada (linhas "Cadastre-se agora"/"Join now", sem redirecionar a `/login`) passa a falhar como `login`, não `seletor_nao_encontrado`; observado no DOM real: perfil dedicado sem sessão |
+| 1.12.0 | 2026-12-02 | Com `[busca] ordenar_por_data` (padrão `true`), a busca envia `sortBy=DD`: mais recentes primeiro, para o corte de páginas não perder vagas novas. Antes: relevância (padrão do site). Sem localidade escolhida, envia `location=[busca] localidade_padrao_linkedin` (padrão `Brasil`); antes, sem `location`, o LinkedIn usava a cidade do perfil/IP. Envia também `geoId=[busca] geoid_padrao_linkedin` (padrão `106057199`, Brasil), único parâmetro de local preservado no redirecionamento para `/jobs/search-results/`. Com estado escolhido, envia o `geoId` de `[busca.geoid_linkedin_por_estado]` |
+| 1.12.1 | 2026-12-02 | Depois que uma vaga cai na reserva (abre a URL e sai da lista), as seguintes do lote vão direto à URL, sem esgotar as tentativas do painel; **não verificado** |
 
 ### Indeed
 
@@ -186,6 +189,8 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.11.0–1.11.3 | 2026-10-15 | Igual ao LinkedIn: termos com falha transitória pulados, 401/403/429 encerram a fonte preservando o parcial, painel que não abre não derruba a fonte, pausa de detalhe e 15 s entre tentativas |
 | 1.11.4 | 2026-10-15 | Referência da documentação migrada para este arquivo; sem mudança de comportamento |
 | 1.12.0 | 2026-10-19 | Retomada de onde parou (igual ao LinkedIn 1.10.0); sem mudança de seletores |
+| 1.13.0 | 2026-12-02 | Com `[busca] ordenar_por_data` (padrão `true`), a busca envia `sort=date`: mais recentes primeiro. Antes: relevância (padrão do site) |
+| 1.13.1 | 2026-12-09 | Descrição do painel sem o `<style>` embutido (~2,2 mil caracteres, 44% do `trecho_max_chars`); com janela ≤ ~700 px o clique leva a `/viewjob` e a lista some: o navegador volta (`go_back`) e reabre o painel. Observado no DOM real: listagem e painel em janela larga seguem como documentado |
 
 ### Gupy
 

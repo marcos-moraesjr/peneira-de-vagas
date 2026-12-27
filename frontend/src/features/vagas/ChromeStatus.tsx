@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useBrowser, useOpenBrowser } from "../../api/hooks";
 import { ErrorBox } from "../../components/ErrorBox";
-import { buttonSecondary } from "../../components/ui";
+import { buttonChromeDestaque } from "../../components/ui";
 
 /** Estado do Chrome dedicado (necessário para LinkedIn e Indeed) com botão para abri-lo. */
 export function ChromeStatus({ children }: { children?: ReactNode }) {
@@ -28,7 +28,7 @@ export function ChromeStatus({ children }: { children?: ReactNode }) {
           <span aria-hidden className="h-2 w-2 rounded-full bg-atencao" />
           Chrome dedicado fechado
         </span>
-        <button type="button" className={buttonSecondary} disabled={open.isPending} onClick={() => open.mutate()}>
+        <button type="button" className={buttonChromeDestaque} disabled={open.isPending} onClick={() => open.mutate()}>
           {open.isPending ? "Abrindo…" : "Abrir Chrome dedicado"}
         </button>
         <span className="text-xs text-grafite-500">Necessário para LinkedIn e Indeed (a Gupy não precisa).</span>

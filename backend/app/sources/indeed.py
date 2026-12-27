@@ -76,6 +76,7 @@ class IndeedSite:
         params = {
             "q": termo,
             "fromage": self._settings.busca.janela_dias,
+            **({"sort": "date"} if self._settings.busca.ordenar_por_data else {}),
             "start": start,
         }
         params.update(platform_params(self.name, self._settings))

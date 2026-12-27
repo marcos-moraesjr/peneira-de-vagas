@@ -1,13 +1,13 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { CONFIG, mockApi, renderWithClient } from "../test/mockApi";
 import { ConjuntosPanel } from "./ConjuntosPanel";
 
-type Conjunto = { id: number; nome: string; ativo: boolean };
+type Conjunto = { id: number; nome: string; ativo: boolean; estado: string };
 
-const mecanica: Conjunto = { id: 1, nome: "Mecânica", ativo: true };
-const tecnologia: Conjunto = { id: 2, nome: "Tecnologia", ativo: false };
+const mecanica: Conjunto = { id: 1, nome: "Mecânica", ativo: true, estado: "" };
+const tecnologia: Conjunto = { id: 2, nome: "Tecnologia", ativo: false, estado: "Bahia" };
 
 function setup(initial: Conjunto[], extra: Record<string, unknown> = {}) {
   let items = [...initial];
@@ -15,7 +15,7 @@ function setup(initial: Conjunto[], extra: Record<string, unknown> = {}) {
     "GET /api/config": CONFIG,
     "GET /api/conjuntos": () => items,
     "POST /api/conjuntos": (body: unknown) => {
-      const created = { id: 10, nome: (body as { nome: string }).nome, ativo: true };
+      const created = { id: 10, nome: (body as { nome: string }).nome, ativo: true, estado: "" };
       items = [...items.map((c) => ({ ...c, ativo: false })), created];
       return { status: 201, json: created };
     },
@@ -24,9 +24,13 @@ function setup(initial: Conjunto[], extra: Record<string, unknown> = {}) {
       return { status: 204 };
     },
     "POST /api/conjuntos/1/copiar": (body: unknown) => {
-      const copia = { id: 11, nome: (body as { nome: string }).nome, ativo: true };
+      const copia = { id: 11, nome: (body as { nome: string }).nome, ativo: true, estado: "" };
       items = [...items.map((c) => ({ ...c, ativo: false })), copia];
       return { status: 201, json: copia };
+    },
+    "PUT /api/conjuntos/1/estado": (body: unknown) => {
+      items = items.map((c) => (c.id === 1 ? { ...c, estado: (body as { estado: string }).estado } : c));
+      return items[0];
     },
     "PATCH /api/conjuntos/1": (body: unknown) => {
       items = items.map((c) => (c.id === 1 ? { ...c, nome: (body as { nome: string }).nome } : c));
@@ -50,6 +54,18 @@ describe("ConjuntosPanel", () => {
     expect(await screen.findByRole("button", { name: "Mecânica está ativo" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Selecionar Tecnologia" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/conjuntos/2/ativar")).toBe(true));
+  });
+
+  it("define o estado da busca de cada conjunto; sem definição mostra 'Sem estado'", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup([mecanica, tecnologia]);
+    const mecanicaSelect = await screen.findByRole("combobox", { name: "Estado da busca de Mecânica" });
+    expect(mecanicaSelect).toHaveValue("");
+    expect(within(mecanicaSelect).getByRole("option", { name: "Sem estado" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Estado da busca de Tecnologia" })).toHaveValue("Bahia");
+    await user.selectOptions(mecanicaSelect, "São Paulo");
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/api/conjuntos/1/estado")?.body).toEqual({ estado: "São Paulo" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Estado da busca de Mecânica" })).toHaveValue("São Paulo"));
   });
 
   it("remove o botao de copiar das linhas e oferece a copia no cadastro", async () => {

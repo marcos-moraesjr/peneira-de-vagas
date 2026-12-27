@@ -4,14 +4,35 @@ import sqlite3
 from ..config import Settings
 from ..errors import DomainError, NotFound
 from .filters import normalize
+from .search_query import ESTADOS_BRASIL
 
 
 def _row(row: sqlite3.Row) -> dict:
-    return {"id": row["id"], "nome": row["nome"], "ativo": bool(row["ativo"])}
+    return {"id": row["id"], "nome": row["nome"], "ativo": bool(row["ativo"]), "estado": row["estado"]}
 
 
 def list_all(conn: sqlite3.Connection) -> list[dict]:
-    return [_row(row) for row in conn.execute("SELECT id, nome, ativo FROM conjuntos ORDER BY id")]
+    return [_row(row) for row in conn.execute("SELECT id, nome, ativo, estado FROM conjuntos ORDER BY id")]
+
+
+def estado_of(conn: sqlite3.Connection, conjunto_id: int) -> str:
+    """Estado da busca do conjunto; vazio = sem definição."""
+    row = conn.execute("SELECT estado FROM conjuntos WHERE id=?", (conjunto_id,)).fetchone()
+    if row is None:
+        raise NotFound(f"Conjunto {conjunto_id} não existe")
+    return row["estado"]
+
+
+def set_estado(conn: sqlite3.Connection, conjunto_id: int, estado: str) -> dict:
+    """Define o estado em que o conjunto busca (vazio remove a definição); só estados da lista oficial."""
+    estado = estado.strip()
+    if estado and estado not in ESTADOS_BRASIL:
+        raise DomainError(f"estado={estado!r}: esperado um estado brasileiro da lista oficial ou vazio")
+    estado_of(conn, conjunto_id)
+    conn.execute("UPDATE conjuntos SET estado=? WHERE id=?", (estado, conjunto_id))
+    conn.commit()
+    row = conn.execute("SELECT id, nome, ativo, estado FROM conjuntos WHERE id=?", (conjunto_id,)).fetchone()
+    return _row(row)
 
 
 def active_id(conn: sqlite3.Connection) -> int:
@@ -75,14 +96,15 @@ def add(conn: sqlite3.Connection, settings: Settings, nome: str, now: str) -> di
         conn.rollback()
         raise DomainError(f"Esse conjunto já existe: {nome!r}") from None
     conn.commit()
-    return {"id": cursor.lastrowid, "nome": nome, "ativo": True}
+    return {"id": cursor.lastrowid, "nome": nome, "ativo": True, "estado": ""}
 
 
 def duplicate(conn: sqlite3.Connection, settings: Settings, conjunto_id: int, nome: str, now: str) -> dict:
-    """Cria um conjunto com o nome dado e todas as palavras do original (busca, ranking e exclusões); a cópia fica ativa."""
+    """Cria um conjunto com o nome dado, o estado e todas as palavras do original (busca, ranking e exclusões); a cópia fica ativa."""
     if not conn.execute("SELECT 1 FROM conjuntos WHERE id=?", (conjunto_id,)).fetchone():
         raise NotFound(f"Conjunto inexistente: id={conjunto_id}")
     copia = add(conn, settings, nome, now)
+    copia = set_estado(conn, copia["id"], estado_of(conn, conjunto_id))
     conn.execute(
         "INSERT INTO keywords (termo, termo_normalizado, tipo, criada_em, conjunto_id) "
         "SELECT termo, termo_normalizado, tipo, criada_em, ? FROM keywords WHERE conjunto_id=? ORDER BY id",
@@ -94,7 +116,7 @@ def duplicate(conn: sqlite3.Connection, settings: Settings, conjunto_id: int, no
 
 def rename(conn: sqlite3.Connection, settings: Settings, conjunto_id: int, nome: str) -> dict:
     """Troca o nome do conjunto, mantendo palavras e estado ativo; o nome não pode ser o de outro conjunto."""
-    row = conn.execute("SELECT ativo FROM conjuntos WHERE id=?", (conjunto_id,)).fetchone()
+    row = conn.execute("SELECT ativo, estado FROM conjuntos WHERE id=?", (conjunto_id,)).fetchone()
     if not row:
         raise NotFound(f"Conjunto inexistente: id={conjunto_id}")
     nome, normalized = _clean_name(settings, nome)
@@ -104,7 +126,7 @@ def rename(conn: sqlite3.Connection, settings: Settings, conjunto_id: int, nome:
         conn.rollback()
         raise DomainError(f"Esse conjunto já existe: {nome!r}") from None
     conn.commit()
-    return {"id": conjunto_id, "nome": nome, "ativo": bool(row["ativo"])}
+    return {"id": conjunto_id, "nome": nome, "ativo": bool(row["ativo"]), "estado": row["estado"]}
 
 
 def activate(conn: sqlite3.Connection, conjunto_id: int) -> None:

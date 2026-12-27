@@ -106,12 +106,6 @@ def test_busca_em_varias_fontes_roda_so_as_escolhidas_na_ordem_do_registro(setti
     assert [fonte["fonte"] for fonte in run["fontes"]] == ["a", "c"]
 
 
-def test_localidade_da_execucao_somente_aceita_estado_brasileiro(client):
-    resposta = client.post("/api/runs", json={"localidade": "Campinas, SP"})
-    assert resposta.status_code == 422
-    assert "estado brasileiro" in resposta.json()["detail"]
-
-
 def test_modalidade_da_execucao_somente_aceita_valor_conhecido(client):
     resposta = client.post("/api/runs", json={"modalidade": "nuvem"})
     assert resposta.status_code == 422
@@ -182,7 +176,7 @@ def test_conjuntos_renomear(client):
 
     resposta = client.patch(f"/api/conjuntos/{padrao_id}", json={"nome": " Engenharia  mecânica "})
     assert resposta.status_code == 200
-    assert resposta.json() == {"id": padrao_id, "nome": "Engenharia mecânica", "ativo": False}
+    assert resposta.json() == {"id": padrao_id, "nome": "Engenharia mecânica", "ativo": False, "estado": ""}
     assert [(c["nome"], c["ativo"]) for c in client.get("/api/conjuntos").json()] == [
         ("Engenharia mecânica", False),
         ("Tecnologia", True),

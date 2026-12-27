@@ -117,6 +117,13 @@ Crie conforme a necessidade; sugestão inicial:
 - **Correção**: scanners LinkedIn `1.8.2` e Indeed `1.9.2` intercalam triagem, detalhe e paginação, mantendo uma aba por fonte e sem abrir detalhes rejeitados.
 - **Risco futuro**: se o fluxo voltar a separar `search` e `enrich`, o sintoma reaparece; manter teste que verifica a ordem página → detalhe → próxima página.
 
+### LinkedIn: cada vaga esgotava as tentativas do painel após o fallback (2026-12-02)
+- **Contexto**: execução real de 02/12; o log mostra "Painel da vaga X não abriu; nova tentativa 2/3 e 3/3" para toda vaga do LinkedIn (262 avisos).
+- **Causa raiz** (inferida do código e do log): esgotado o painel, o fallback faz `goto` na URL da vaga e a aba sai da lista; nas vagas seguintes o card não existe mais.
+- **Impacto**: ~27 s por vaga, dos quais ~20 s em intervalos entre tentativas inúteis.
+- **Correção**: scanner `linkedin` 1.12.1: depois de navegar para uma vaga, as seguintes do lote vão direto ao link, sem tentar o painel.
+- **Risco futuro**: a primeira falha do painel em cada página continua sem causa conhecida; investigar só com execução real autorizada.
+
 ### Remoção: refazer a documentação das plataformas (2026-10-16)
 - **Como funcionava**: painel na aba Execuções (select "Plataforma" + botão "Gerar instrução para refazer a documentação") que chamava
   `GET /api/scanners/instrucao?fonte=`; o backend montava um texto para colar no Claude Code pedindo para repetir a busca com as
@@ -252,6 +259,11 @@ Crie conforme a necessidade; sugestão inicial:
 - **Depois:** a cada página concluída a fonte avisa a próxima posição (termo, página) e o serviço a grava em `run_sources.termo_pos`/`pagina_pos` (migração 15, só `ADD COLUMN`; cópia do `.db` em `backups/` antes). O botão envia `retomar_run_id`: a **mesma execução** é reaberta, a fonte recomeça da posição gravada e soma aos contadores já gravados; `runs` passa a guardar conjunto e parâmetros da busca (também migração 15), e a retomada usa os originais. Execuções anteriores à migração não têm posição (recomeçam do início).
 - **Motivo**: pedido do usuário. **Consequência**: a página que estava aberta quando a falha ocorreu é lida de novo (a posição aponta para a próxima página não concluída); a deduplicação evita reabrir os detalhes já gravados.
 
+### Regra alterada: duplicadas com IDs diferentes saem ao fim da execução (2026-12-02)
+- **Antes:** só `(fonte, id_da_vaga)` deduplicava; a mesma vaga achada por termos diferentes com outro ID (repostagem) aparecia repetida.
+- **Depois:** ao fim da execução, `duplicadas.excluir_duplicadas` agrupa por título + empresa normalizados no conjunto, em qualquer fonte (antes: só na mesma fonte); a primeira gravada fica, as demais recebem `excluida=1` com `excluida_em`.
+- **Motivo**: pedido do usuário. **Consequência**: vagas distintas com título e empresa iguais (ex.: duas cidades) viram uma só; a outra pode ser restaurada na aba Excluídas.
+
 ### LinkedIn deslogado aparecia como "layout mudou" (2026-11-11)
 - **Contexto**: a tela mostrava "LinkedIn: o layout do site mudou" (`seletor_nao_encontrado`).
 - **Causa raiz**: o perfil do Chrome dedicado estava sem sessão; o LinkedIn serve a busca pública em `/jobs/search/` sem redirecionar a `/login`/`/authwall`, então `classify` (só por URL) não detectou e a ausência de `li[data-occludable-job-id]` virou erro de seletor.
@@ -263,3 +275,26 @@ Crie conforme a necessidade; sugestão inicial:
 - **Sintoma**: a fonte falhava com `seletor_nao_encontrado` mesmo logada.
 - **Causa raiz**: o DOM de 15/11/2026 não tem mais `li[data-occludable-job-id]`, `a[href*="/jobs/view/"]` nem `.artdeco-entity-lockup__*`; o card virou `div[componentkey="job-card-component-ref-<id>"]` com classes de hash.
 - **Correção**: seletores por `componentkey` e estrutura (`docs/SCANNERS.md §LinkedIn`); amostra `linkedin_list.html` refeita; scanner `linkedin` 1.11.0. Salvar o HTML da página (Ctrl+S) basta para refazer o scanner.
+
+### Regra alterada: vaga já exibida em outro conjunto não volta (2026-12-03)
+- **Antes:** `excluir_duplicadas` comparava título + empresa só no conjunto da execução; vaga já descartada ou candidatada em outro conjunto reaparecia como nova.
+- **Depois:** a comparação vale para todos os conjuntos; a repetida no conjunto da execução recebe `excluida=1`. A vaga mais antiga, em qualquer conjunto, não muda.
+- **Motivo:** pedido do usuário (buscas repetidas no mesmo dia readicionavam vagas já analisadas).
+
+### Indeed: CSS na descrição e lista perdida em janela estreita (2026-12-09)
+- **Contexto**: erros repetidos "Não abriu o painel da vaga … após 3 tentativa(s)" no Indeed; inspeção autorizada do DOM real.
+- **Causa raiz**: (1) o painel embute um `<style>` de ~2,2 mil caracteres dentro de `.simple-job-description-html`, lido por `text_content`; (2) com a janela ≤ ~700 px o clique no card navega para `/viewjob` e a lista some, então as vagas seguintes ficam sem `a[data-jk]`.
+- **Impacto**: 44% do `trecho_max_chars` (5000) gasto com CSS, descrição cortada e filtro de palavras sobre ruído; na janela estreita, 3 vagas seguidas falhando encerravam a fonte (3 × 3 tentativas × 15 s).
+- **Correção**: `first_text` remove `<style>`/`<script>`; `open_detail` faz `go_back` quando a aba ficou em `/viewjob`; scanner `indeed` 1.13.1. Em janela larga (1098 px) a listagem e o painel seguem como documentados.
+- **Risco futuro**: cada vaga em janela estreita custa um `/viewjob` (Cloudflare já apareceu nele); manter a janela do Chrome dedicado larga. Não reproduzi a falha "Nenhum card encontrado" de 2026-10; se voltar, nova inspeção.
+
+### "Restaurar padrões" corrompia o config.toml e a API não subia (2026-12-14)
+- **Sintoma**: tela "Não foi possível carregar as execuções"; `TOMLDecodeError` na subida do backend.
+- **Causa raiz**: `geoid_linkedin_por_estado` (tabela) entrava nos valores restaurados e era gravado como `repr` de dict numa linha.
+- **Correção**: a tabela fica fora de `_editable_values`; o teste recarrega o arquivo após restaurar. Array multilinha (`chrome_paths`) tinha só o `[` trocado; agora é substituído por inteiro.
+- **Risco futuro**: `write_values` só grava escalar e lista; chave nova do tipo tabela precisa ficar fora.
+
+### Regra alterada: descartadas por palavra passam a ser gravadas (2026-12-27)
+
+- Antes: vaga descartada só contava em `lidas`; uma vaga boa barrada por uma única palavra sumia sem rastro.
+- Depois: vai para o cemitério (`descartadas`) e pode ser resgatada; a deduplicação por vaga já gravada acontece antes da triagem.

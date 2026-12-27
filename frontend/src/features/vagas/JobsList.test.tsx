@@ -15,7 +15,18 @@ describe("JobsList (tabela)", () => {
     expect(screen.queryByRole("columnheader", { name: /Candidatura/ })).not.toBeInTheDocument();
     rerender(<JobsList jobs={[makeJob(3, { candidatada: true, candidatada_em: "2026-10-15T15:30:00+00:00" })]} {...props} />);
     expect(screen.getByRole("columnheader", { name: /Candidatura/ })).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Engenheiro Mecânico 3/ })).getByText("15/10/2026")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Engenheiro Mecânico 3/ })).getByText(/^15\/10\/2026,? \d{2}:\d{2}$/)).toBeInTheDocument();
+  });
+
+  it("ordena pelas colunas Candidatura e Exclusão", async () => {
+    const user = userEvent.setup();
+    const onSort = vi.fn();
+    const jobs = [makeJob(3, { candidatada: true, candidatada_em: "2026-10-15T15:30:00+00:00" }), makeJob(4, { excluida: true, excluida_em: "2026-10-16T09:00:00+00:00" })];
+    render(<JobsList jobs={jobs} onSeen={() => {}} onExcluir={() => {}} onCandidatar={() => {}} sort={{ column: "excluida_em", direction: "desc" }} onSort={onSort} />);
+    await user.click(screen.getByRole("button", { name: /Candidatura/ }));
+    await user.click(screen.getByRole("button", { name: /Exclusão/ }));
+    expect(onSort.mock.calls).toEqual([["candidatada_em"], ["excluida_em"]]);
+    expect(screen.getByRole("columnheader", { name: /Exclusão/ })).toHaveAttribute("aria-sort", "descending");
   });
 
   it("mostra a coluna Exclusão com a data só quando há vagas excluídas", () => {
@@ -24,7 +35,7 @@ describe("JobsList (tabela)", () => {
     expect(screen.queryByRole("columnheader", { name: /Exclusão/ })).not.toBeInTheDocument();
     rerender(<JobsList jobs={[makeJob(3, { excluida: true, excluida_em: "2026-10-16T09:00:00+00:00" }), makeJob(4, { excluida: true, excluida_em: null })]} {...props} />);
     expect(screen.getByRole("columnheader", { name: /Exclusão/ })).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Engenheiro Mecânico 3/ })).getByText("16/10/2026")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Engenheiro Mecânico 3/ })).getByText(/^16\/10\/2026,? \d{2}:\d{2}$/)).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Engenheiro Mecânico 4/ })).getAllByText("—").length).toBeGreaterThan(0);
   });
 

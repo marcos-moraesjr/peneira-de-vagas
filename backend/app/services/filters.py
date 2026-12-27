@@ -45,19 +45,27 @@ class Filter:
         self._peso_descricao = peso_descricao
         self._min_score = min_score
 
-    def excluded(self, titulo: str, trecho: str) -> bool:
-        """Algum termo de exclusão aparece no título ou no trecho."""
+    def matched_exclusions(self, titulo: str, trecho: str) -> list[str]:
+        """Termos de exclusão (normalizados) que aparecem no título ou no trecho."""
         text = f"{normalize(titulo)} {normalize(trecho)}"
-        return any(_contains_all_words(text, term) for term in self._exclusions)
+        return [term for term in self._exclusions if _contains_all_words(text, term)]
+
+    def excluded(self, titulo: str, trecho: str) -> bool:
+        return bool(self.matched_exclusions(titulo, trecho))
 
     def evaluate(self, titulo: str, trecho: str) -> Evaluation:
-        title, body = normalize(titulo), normalize(trecho)
         if self.excluded(titulo, trecho):
             return Evaluation(0, False)
+        score = self.score(titulo, trecho)
+        return Evaluation(score, bool(self._keywords) and score >= self._min_score)
+
+    def score(self, titulo: str, trecho: str) -> int:
+        """Pontuação das palavras-chave, sem olhar as exclusões (cemitério e vagas resgatadas)."""
+        title, body = normalize(titulo), normalize(trecho)
         score = 0
         for term in self._keywords:
             if _contains_all_words(title, term):
                 score += self._peso_titulo
             if _contains_all_words(body, term):
                 score += self._peso_descricao
-        return Evaluation(score, bool(self._keywords) and score >= self._min_score)
+        return score

@@ -48,6 +48,13 @@ def test_lista_de_textos_e_gravada_como_array_e_lida_de_volta(tmp_path):
     assert _ler(arquivo)["busca"]["modalidade"] == []
 
 
+def test_array_em_varias_linhas_e_substituido_por_inteiro(tmp_path):
+    arquivo = tmp_path / "config.toml"
+    arquivo.write_text("[navegador]\ncaminhos = [\n  'C:\\a',\n  \"/b\",  # linux\n]\nx = 1\n", encoding="utf-8")
+    write_values(arquivo, {"navegador": {"caminhos": ["/c"]}})
+    assert _ler(arquivo)["navegador"] == {"caminhos": ["/c"], "x": 1}
+
+
 def test_aspas_e_barras_no_texto_sao_escapadas(tmp_path):
     arquivo = tmp_path / "config.toml"
     arquivo.write_text(TOML, encoding="utf-8")

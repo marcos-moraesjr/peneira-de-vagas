@@ -1,8 +1,8 @@
 import type { Job } from "../../api/types";
 import { SourceBadge } from "../../components/SourceBadge";
-import { formatDay, modalidadeLabel, timeAgo } from "../../lib/format";
+import { formatDateTime, formatDay, modalidadeLabel, timeAgo } from "../../lib/format";
 
-export type SortColumn = "titulo" | "empresa" | "palavra_chave" | "cidade" | "estado" | "modalidade" | "publicada_em" | "encontrada_em" | "fonte" | "pontos";
+export type SortColumn = "titulo" | "empresa" | "palavra_chave" | "cidade" | "estado" | "modalidade" | "publicada_em" | "encontrada_em" | "fonte" | "pontos" | "candidatada_em" | "excluida_em";
 export type Sort = { column: SortColumn; direction: "asc" | "desc" } | null;
 
 type Props = {
@@ -27,6 +27,8 @@ const COLUMNS: { label: string; column: SortColumn; width: string }[] = [
   { label: "Plataforma", column: "fonte", width: "w-[8%]" },
   { label: "Pontos", column: "pontos", width: "w-[6%]" },
 ];
+const CANDIDATURA = { label: "Candidatura", column: "candidatada_em" as const, width: "w-[10%]" };
+const EXCLUSAO = { label: "Exclusão", column: "excluida_em" as const, width: "w-[10%]" };
 const ACTION_WIDTH = "w-[7%]";
 const MAX_POINTS = 10;
 const cell = "px-3 py-2 align-middle break-words";
@@ -36,6 +38,7 @@ const actionButton = "rounded-botao px-2 py-1 text-grafite-500 hover:bg-linha-2 
 export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }: Props) {
   const mostrarCandidatura = jobs.some((job) => job.candidatada); // só na aba Candidaturas
   const mostrarExclusao = jobs.some((job) => job.excluida); // só na aba Excluídas
+  const colunas = [...COLUMNS, ...(mostrarCandidatura ? [CANDIDATURA] : []), ...(mostrarExclusao ? [EXCLUSAO] : [])];
   return (
     <div className="max-h-[65vh] overflow-y-auto rounded-painel border border-linha bg-painel">
       <table className="w-full table-fixed text-left text-sm">
@@ -44,7 +47,7 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
             <th scope="col" className={`px-3 py-3 ${ACTION_WIDTH}`}>
               <span className="sr-only">Ações</span>
             </th>
-            {COLUMNS.map(({ label, column, width }) => {
+            {colunas.map(({ label, column, width }) => {
               const active = sort?.column === column;
               return (
                 <th
@@ -62,16 +65,6 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
                 </th>
               );
             })}
-            {mostrarCandidatura && (
-              <th scope="col" className="w-[8%] px-3 py-3 font-semibold">
-                Candidatura
-              </th>
-            )}
-            {mostrarExclusao && (
-              <th scope="col" className="w-[8%] px-3 py-3 font-semibold">
-                Exclusão
-              </th>
-            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-linha-2">
@@ -135,8 +128,8 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
                   <span className="w-4 text-right text-dado text-grafite-900">{job.pontos}</span>
                 </div>
               </td>
-              {mostrarCandidatura && <td className={`${cell} whitespace-nowrap text-legenda`}>{job.candidatada_em ? formatDay(job.candidatada_em) : "—"}</td>}
-              {mostrarExclusao && <td className={`${cell} whitespace-nowrap text-legenda`}>{job.excluida_em ? formatDay(job.excluida_em) : "—"}</td>}
+              {mostrarCandidatura && <td className={`${cell} whitespace-nowrap text-legenda`}>{job.candidatada_em ? formatDateTime(job.candidatada_em) : "—"}</td>}
+              {mostrarExclusao && <td className={`${cell} whitespace-nowrap text-legenda`}>{job.excluida_em ? formatDateTime(job.excluida_em) : "—"}</td>}
             </tr>
           ))}
         </tbody>

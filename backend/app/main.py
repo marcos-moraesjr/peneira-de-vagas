@@ -14,7 +14,7 @@ from . import db
 from .config import Settings, load_settings
 from .errors import Conflict, DomainError, NotFound
 from .routes import config as config_routes
-from .routes import atualizacao, browser, conjuntos, health, jobs, keywords, logs, runs, scanners, verificacao
+from .routes import atualizacao, browser, conjuntos, estatisticas, health, jobs, keywords, logs, runs, scanners, verificacao
 from .services import atualizacao as atualizacao_service
 from .services import chrome
 from .services.run_service import spawn_thread
@@ -109,7 +109,7 @@ def create_app(
 
     for status_code, error in ((422, DomainError), (404, NotFound), (409, Conflict)):
         app.add_exception_handler(error, _handler(status_code))
-    for module in (health, runs, jobs, keywords, conjuntos, scanners, browser, config_routes, verificacao, atualizacao, logs):
+    for module in (health, runs, jobs, estatisticas,keywords, conjuntos, scanners, browser, config_routes, verificacao, atualizacao, logs):
         app.include_router(module.router, prefix="/api")
 
     if (settings.geral.frontend_dist / "index.html").exists():

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { useHealth } from "./api/hooks";
 import { ConfigPage } from "./features/configuracoes/ConfigPage";
+import { EstatisticasPage } from "./features/estatisticas/EstatisticasPage";
 import { ExecucoesPage } from "./features/execucoes/ExecucoesPage";
 import { ComoUsarPage } from "./features/como-usar/ComoUsarPage";
 import { LogsPage } from "./features/logs/LogsPage";
@@ -13,6 +14,7 @@ const TABS = [
   { id: "busca", label: "Parâmetros de busca" },
   { id: "vagas", label: "Buscar vagas" },
   { id: "execucoes", label: "Execuções" },
+  { id: "estatisticas", label: "Estatísticas" },
   { id: "config", label: "Configurações" },
   { id: "logs", label: "Logs" },
 ] as const;
@@ -86,6 +88,7 @@ export default function App() {
           {tab === "vagas" && <VagasPage />}
           {tab === "busca" && <BuscaPage />}
           {tab === "execucoes" && <ExecucoesPage />}
+          {tab === "estatisticas" && <EstatisticasPage />}
           {tab === "config" && <ConfigPage />}
           {tab === "como-usar" && <ComoUsarPage />}
           {tab === "logs" && <LogsPage />}

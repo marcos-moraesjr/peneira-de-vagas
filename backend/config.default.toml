@@ -18,8 +18,41 @@ exclusoes = []
 keyword_max_length = 80
 max_termos_busca = 6  # máximo de palavras-chave de busca por conjunto (cada termo vira uma consulta por fonte; consultas demais levam a bloqueio)
 janela_dias = 3
+ordenar_por_data = true  # true = mais recentes primeiro no LinkedIn (sortBy=DD) e no Indeed (sort=date); false = relevância (padrão das plataformas)
+localidade_padrao_linkedin = "Brasil"  # enviada ao LinkedIn quando nenhuma localidade é escolhida; sem ela, o LinkedIn usa a cidade do perfil/IP
+geoid_padrao_linkedin = "106057199"  # geoId do Brasil; o LinkedIn descarta `location` ao redirecionar para /jobs/search-results/ e só mantém o geoId
 localidades = []        # fallback/configuração da busca; a localidade informada na página de Busca sobrescreve esta lista na execução
 modalidade = []         # lista: "remoto", "hibrido", "presencial"; vazia = todas. Filtra as vagas listadas (não vai na busca da plataforma)
+
+
+[busca.geoid_linkedin_por_estado]  # geoId de cada estado no LinkedIn (typeahead GEO, 2026-12-02); estado sem código usa geoid_padrao_linkedin
+"Acre" = "104001442"
+"Alagoas" = "107012196"
+"Amapá" = "101464396"
+"Amazonas" = "103948230"
+"Bahia" = "105897091"
+"Ceará" = "106781582"
+"Distrito Federal" = "100108430"
+"Espírito Santo" = "105964469"
+"Goiás" = "104679607"
+"Maranhão" = "103479109"
+"Mato Grosso" = "103076538"
+"Mato Grosso do Sul" = "103299495"
+"Minas Gerais" = "100358611"
+"Pará" = "104788936"
+"Paraíba" = "104538561"
+"Paraná" = "105081143"
+"Pernambuco" = "101667098"
+"Piauí" = "101213159"
+"Rio de Janeiro" = "103658898"
+"Rio Grande do Norte" = "104863467"
+"Rio Grande do Sul" = "105031557"
+"Rondônia" = "102007429"
+"Roraima" = "105537436"
+"Santa Catarina" = "103663627"
+"São Paulo" = "105871508"
+"Sergipe" = "103883626"
+"Tocantins" = "103485959"
 
 [filtro]
 peso_titulo = 3

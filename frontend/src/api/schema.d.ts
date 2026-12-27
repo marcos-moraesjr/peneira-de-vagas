@@ -127,6 +127,57 @@ export interface paths {
         patch: operations["set_seen_api_jobs__job_id__patch"];
         trace?: never;
     };
+    "/api/estatisticas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumo */
+        get: operations["resumo_api_estatisticas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/descartadas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Descartadas */
+        get: operations["listar_descartadas_api_descartadas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/descartadas/{descartada_id}/resgatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resgatar */
+        post: operations["resgatar_api_descartadas__descartada_id__resgatar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/keywords": {
         parameters: {
             query?: never;
@@ -231,6 +282,23 @@ export interface paths {
         head?: never;
         /** Rename Conjunto */
         patch: operations["rename_conjunto_api_conjuntos__conjunto_id__patch"];
+        trace?: never;
+    };
+    "/api/conjuntos/{conjunto_id}/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Estado Conjunto */
+        put: operations["set_estado_conjunto_api_conjuntos__conjunto_id__estado_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/conjuntos/{conjunto_id}/ativar": {
@@ -518,6 +586,11 @@ export interface components {
             /** Rolagem Max S */
             rolagem_max_s: number;
         };
+        /** ConjuntoEstadoIn */
+        ConjuntoEstadoIn: {
+            /** Estado */
+            estado: string;
+        };
         /** ConjuntoIn */
         ConjuntoIn: {
             /** Nome */
@@ -531,6 +604,106 @@ export interface components {
             nome: string;
             /** Ativo */
             ativo: boolean;
+            /** Estado */
+            estado: string;
+        };
+        /** ContadoresFonteOut */
+        ContadoresFonteOut: {
+            /** Lidas */
+            lidas: number | null;
+            /** Abertas */
+            abertas: number | null;
+            /** Aprovadas */
+            aprovadas: number | null;
+            /** Novas */
+            novas: number | null;
+            /** Ja Conhecidas */
+            ja_conhecidas: number | null;
+            /** Excluidas Palavra */
+            excluidas_palavra: number | null;
+            /** Excluidas Local */
+            excluidas_local: number | null;
+            /** Excluidas Modalidade */
+            excluidas_modalidade: number | null;
+            /** Abaixo Pontos */
+            abaixo_pontos: number | null;
+            /** Fonte */
+            fonte: string;
+        };
+        /** ContadoresOut */
+        ContadoresOut: {
+            /** Lidas */
+            lidas: number | null;
+            /** Abertas */
+            abertas: number | null;
+            /** Aprovadas */
+            aprovadas: number | null;
+            /** Novas */
+            novas: number | null;
+            /** Ja Conhecidas */
+            ja_conhecidas: number | null;
+            /** Excluidas Palavra */
+            excluidas_palavra: number | null;
+            /** Excluidas Local */
+            excluidas_local: number | null;
+            /** Excluidas Modalidade */
+            excluidas_modalidade: number | null;
+            /** Abaixo Pontos */
+            abaixo_pontos: number | null;
+        };
+        /** DescartadaOut */
+        DescartadaOut: {
+            /** Id */
+            id: number;
+            /** Conjunto Id */
+            conjunto_id: number;
+            /** Conjunto */
+            conjunto: string;
+            /** Fonte */
+            fonte: string;
+            /** Id Da Vaga */
+            id_da_vaga: string;
+            /** Titulo */
+            titulo: string;
+            /** Empresa */
+            empresa: string;
+            /** Link */
+            link: string;
+            /** Localidade */
+            localidade: string;
+            /** Modalidade */
+            modalidade: string;
+            /** Publicada Em */
+            publicada_em: string | null;
+            /** Termos Exclusao */
+            termos_exclusao: string;
+            /** Pontos */
+            pontos: number;
+            /** Parcial */
+            parcial: boolean;
+            /** Descartada Em */
+            descartada_em: string;
+        };
+        /** DescartadasPage */
+        DescartadasPage: {
+            /** Items */
+            items: components["schemas"]["DescartadaOut"][];
+            /** Total */
+            total: number;
+            /** Termos */
+            termos: string[];
+        };
+        /** EstatisticasOut */
+        EstatisticasOut: {
+            /** Fontes */
+            fontes: components["schemas"]["ContadoresFonteOut"][];
+            total: components["schemas"]["ContadoresOut"];
+            /** Duplicadas */
+            duplicadas: number | null;
+            /** Execucoes */
+            execucoes: number;
+            /** Execucoes Sem Dados */
+            execucoes_sem_dados: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -669,8 +842,6 @@ export interface components {
         RunIn: {
             /** Fontes */
             fontes?: string[] | null;
-            /** Localidade */
-            localidade?: string | null;
             /** Modalidade */
             modalidade?: string | null;
             /** Janela Dias */
@@ -1118,6 +1289,103 @@ export interface operations {
             };
         };
     };
+    resumo_api_estatisticas_get: {
+        parameters: {
+            query?: {
+                run_id?: number | null;
+                conjunto_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstatisticasOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_descartadas_api_descartadas_get: {
+        parameters: {
+            query?: {
+                conjunto_id?: number | null;
+                termo?: string | null;
+                limit?: number | null;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DescartadasPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resgatar_api_descartadas__descartada_id__resgatar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                descartada_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_keywords_api_keywords_get: {
         parameters: {
             query?: {
@@ -1393,6 +1661,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConjuntoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConjuntoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_estado_conjunto_api_conjuntos__conjunto_id__estado_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conjunto_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConjuntoEstadoIn"];
             };
         };
         responses: {

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Response
 
 from ..config import Settings
 from ..deps import get_conn, get_now, get_settings
-from ..schemas import ConjuntoIn, ConjuntoOut, SequenciaIO
+from ..schemas import ConjuntoEstadoIn, ConjuntoIn, ConjuntoOut, SequenciaIO
 from ..services import conjuntos
 
 router = APIRouter()
@@ -55,6 +55,11 @@ def rename_conjunto(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     return conjuntos.rename(conn, settings, conjunto_id, body.nome)
+
+
+@router.put("/conjuntos/{conjunto_id}/estado", response_model=ConjuntoOut)
+def set_estado_conjunto(conjunto_id: int, body: ConjuntoEstadoIn, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
+    return conjuntos.set_estado(conn, conjunto_id, body.estado)
 
 
 @router.post("/conjuntos/{conjunto_id}/ativar", status_code=204)

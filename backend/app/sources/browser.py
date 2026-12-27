@@ -17,6 +17,7 @@ from playwright.sync_api import sync_playwright
 
 from ..config import Settings
 from .errors import SourceBlocked, SourceLayoutChanged, SourceRateLimited, SourceUnavailable
+from .navigation import DETAIL_PAGE_PATH, RATE_LIMIT_STATUSES, VISIBLE_TEXT_JS, NavigationResponse
 from .relative_date import find_published_line
 from .types import Job
 from .verification import VerificationGate
@@ -59,30 +60,6 @@ class Navigator(Protocol):
     def expand_detail(self, js: str) -> bool: ...
 
     def open_detail(self, js: str) -> bool: ...
-
-
-RATE_LIMIT_STATUSES = (401, 403, 429)
-
-
-class NavigationResponse:
-    """Captura o status da resposta principal sem manter listener depois da navegação."""
-
-    def __init__(self, page, url: str):
-        self.status: int | None = None
-        self._page = page
-        self._url = url
-        self._listener = self._record
-        self._listening = callable(getattr(page, "on", None))
-        if self._listening:
-            page.on("response", self._listener)
-
-    def _record(self, response) -> None:
-        if response.url == self._url:
-            self.status = response.status
-
-    def close(self) -> None:
-        if self._listening:
-            self._page.remove_listener("response", self._listener)
 
 
 class PlaywrightNavigator:
@@ -159,7 +136,8 @@ class PlaywrightNavigator:
         for selector in selectors:
             locator = self._page.locator(selector).first
             if locator.count():
-                return locator.text_content(timeout=self._timeout_ms) or ""
+                # o painel do Indeed embute um <style> na descrição; sem removê-lo o CSS consome o limite de caracteres
+                return locator.evaluate(VISIBLE_TEXT_JS, timeout=self._timeout_ms) or ""
         return ""
 
     def expand_detail(self, js: str) -> bool:
@@ -170,6 +148,10 @@ class PlaywrightNavigator:
 
     def open_detail(self, js: str) -> bool:
         opened = bool(self._page.evaluate(js))
+        if not opened and DETAIL_PAGE_PATH in self._page.url:
+            # janela estreita: o clique levou a aba à página da vaga e a lista sumiu; volta a ela e tenta de novo
+            self._page.go_back(wait_until="domcontentloaded", timeout=self._timeout_ms)
+            opened = bool(self._page.evaluate(js))
         if opened:
             self._page.wait_for_timeout(250)
         return opened
@@ -308,9 +290,10 @@ class BrowserSource:
         enriched = []
         failures = 0
         last_error: SourceLayoutChanged | None = None
+        left_list = False
         for job in jobs:
             try:
-                self._open_job_detail(navigator, job)
+                left_list = self._open_job_detail(navigator, job, left_list)
             except SourceLayoutChanged as error:
                 # uma vaga isolada (removida, isca, painel lento) não derruba a fonte: pula e segue; sem gravar,
                 # a próxima execução tenta de novo. Falhas seguidas indicam seletor alterado de fato.
@@ -333,29 +316,25 @@ class BrowserSource:
             raise last_error
         return enriched
 
-    def _open_job_detail(self, navigator: Navigator, job: Job) -> None:
-        """Abre o painel da lista ou, apenas quando permitido pela fonte, a URL do detalhe."""
+    def _open_job_detail(self, navigator: Navigator, job: Job, left_list: bool = False) -> bool:
+        """Abre o painel da lista ou, se a fonte permite, a URL; True = a aba saiu da lista (próximas vão ao link)."""
         open_detail = getattr(self._site, "open_detail_js", None)
-        if not open_detail:
+        if not open_detail or left_list:
             self._open_checked(navigator, job.link, "detalhe")
-            return
+            return True
         script = open_detail.replace("__JOB_ID__", json.dumps(job.id))
-        for attempt in range(self._settings.navegador.max_tentativas_painel):
+        tentativas = self._settings.navegador.max_tentativas_painel
+        for attempt in range(tentativas):
             if navigator.open_detail(script):
                 self._detail_pause()
-                return
-            if attempt + 1 < self._settings.navegador.max_tentativas_painel:
-                log.warning(
-                    "Painel da vaga %s em %s não abriu; nova tentativa %d/%d",
-                    job.id, self.name, attempt + 2, self._settings.navegador.max_tentativas_painel,
-                )
+                return False
+            if attempt + 1 < tentativas:
+                log.warning("Painel da vaga %s em %s não abriu; nova tentativa %d/%d", job.id, self.name, attempt + 2, tentativas)
                 self._sleep(self._settings.navegador.intervalo_tentativa_painel_s)
         if not getattr(self._site, "detail_navigation_fallback", True):
-            raise SourceLayoutChanged(
-                f"Não abriu o painel da vaga {job.id} em {self.name} após "
-                f"{self._settings.navegador.max_tentativas_painel} tentativa(s)"
-            )
+            raise SourceLayoutChanged(f"Não abriu o painel da vaga {job.id} em {self.name} após {tentativas} tentativa(s)")
         self._open_checked(navigator, job.link, "detalhe")
+        return True
 
     def _with_detail(self, navigator: Navigator, job: Job, text: str) -> Job:
         """Troca o trecho pela descrição e, se o site mostra a data no detalhe (LinkedIn), preenche `publicada_em`."""

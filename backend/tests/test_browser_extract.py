@@ -109,6 +109,20 @@ def test_indeed_le_a_descricao_do_painel_na_estrutura_atual(page, settings):
     assert "Denunciar" not in text
 
 
+def test_indeed_descricao_do_painel_nao_traz_o_css_embutido(page, settings):
+    """Observado em 09/12/2026: o painel traz um `<style>` (~2,2 mil caracteres) dentro da descrição."""
+    page.set_content(
+        """<div class="react-native-html-content simple-job-description-html">
+        <style>@layer htmlContent { .react-native-html-content { margin: 0; } }</style>
+        <p>Experiência com CAD.</p><script>window.x = 1;</script></div>"""
+    )
+    site = IndeedSite(settings)
+    text = PlaywrightNavigator(page, timeout_ms=5000).first_text(site.detail_selectors)
+    assert "Experiência com CAD" in text
+    assert "@layer" not in text
+    assert "window.x" not in text
+
+
 def test_indeed_abre_o_painel_do_card_sem_navegar_para_a_vaga(page, settings):
     page.set_content(
         """<div class="job_seen_beacon"><a class="jcs-JobTitle" data-jk="a1b2c3d4" href="/viewjob?jk=a1b2c3d4">Vaga</a></div>

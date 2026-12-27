@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import tomllib
 from dataclasses import replace
 from pathlib import Path
 
@@ -20,6 +21,17 @@ def _format(value: object) -> str:
     if isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
     return repr(value)
+
+
+def _array_end(lines: list[str], start: int) -> int:
+    """Índice da linha que fecha o array iniciado em `start`: a primeira em que o trecho vira TOML válido."""
+    for end in range(start, len(lines)):
+        try:
+            tomllib.loads("".join(lines[start : end + 1]))
+        except tomllib.TOMLDecodeError:
+            continue
+        return end
+    raise DomainError(f"config.toml com array sem fechamento: {lines[start].strip()}")
 
 
 def _append(lines: list[str], section: str, key: str, value: object) -> None:
@@ -51,7 +63,11 @@ def write_values(path: Path, values: dict[str, dict[str, object]], adicionar_aus
         for key, value in values[section].items():
             match = re.match(rf"^(\s*{re.escape(key)}\s*=\s*){_VALUE}", line)
             if match:
-                lines[index] = match.group(1) + _format(value) + line[match.end():]
+                if match.group(2) == "[":  # array aberto aqui e fechado linhas abaixo
+                    end = _array_end(lines, index)
+                    lines[index : end + 1] = [match.group(1) + _format(value) + "\n"]
+                else:
+                    lines[index] = match.group(1) + _format(value) + line[match.end():]
                 pending.discard((section, key))
                 break
     if pending and adicionar_ausentes:

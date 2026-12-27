@@ -193,11 +193,48 @@ ALTER TABLE run_sources ADD COLUMN pagina_pos INTEGER NOT NULL DEFAULT 0;
 # V16: data/hora em que a vaga foi excluída (nula nas já excluídas antes da coluna e nas não excluídas).
 _MIGRATION_V16 = "ALTER TABLE jobs ADD COLUMN excluida_em TEXT;"
 
+# V17: estado (localização) da busca por conjunto; vazio = sem definição (vale a config).
+_MIGRATION_V17 = "ALTER TABLE conjuntos ADD COLUMN estado TEXT NOT NULL DEFAULT '';"
+
+# V18: cemitério (vagas barradas por palavra de exclusão) e contadores de descarte por execução. Os contadores são
+# nulos nas execuções anteriores ("sem dados"); `create_run` grava zero nas novas.
+_MIGRATION_V18 = """
+CREATE TABLE descartadas (
+    id INTEGER PRIMARY KEY,
+    conjunto_id INTEGER NOT NULL REFERENCES conjuntos(id) ON DELETE CASCADE,
+    fonte TEXT NOT NULL,
+    id_da_vaga TEXT NOT NULL,
+    titulo TEXT NOT NULL,
+    empresa TEXT NOT NULL,
+    link TEXT NOT NULL,
+    trecho TEXT NOT NULL,
+    localidade TEXT NOT NULL,
+    modalidade TEXT NOT NULL,
+    publicada_em TEXT,
+    palavra_chave TEXT NOT NULL,
+    termos_exclusao TEXT NOT NULL,
+    pontos INTEGER NOT NULL,
+    parcial INTEGER NOT NULL,
+    run_id INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+    descartada_em TEXT NOT NULL,
+    UNIQUE (conjunto_id, fonte, id_da_vaga)
+);
+ALTER TABLE run_sources ADD COLUMN abertas INTEGER;
+ALTER TABLE run_sources ADD COLUMN ja_conhecidas INTEGER;
+ALTER TABLE run_sources ADD COLUMN excluidas_palavra INTEGER;
+ALTER TABLE run_sources ADD COLUMN excluidas_local INTEGER;
+ALTER TABLE run_sources ADD COLUMN excluidas_modalidade INTEGER;
+ALTER TABLE run_sources ADD COLUMN abaixo_pontos INTEGER;
+ALTER TABLE runs ADD COLUMN duplicadas INTEGER;
+ALTER TABLE jobs ADD COLUMN resgatada INTEGER NOT NULL DEFAULT 0;
+"""
+
 # Versão do esquema → script. Banco existente é copiado para backup_dir antes de qualquer migração.
 MIGRATIONS = {
     1: _SCHEMA_V1, 2: _MIGRATION_V2, 3: _MIGRATION_V3, 4: _MIGRATION_V4,
     5: _MIGRATION_V5, 6: _MIGRATION_V6, 7: _MIGRATION_V7, 8: _MIGRATION_V8, 9: _MIGRATION_V9,
-    10: _MIGRATION_V10, 11: _MIGRATION_V11, 12: _MIGRATION_V12, 13: _MIGRATION_V13, 14: _MIGRATION_V14, 15: _MIGRATION_V15, 16: _MIGRATION_V16,
+    10: _MIGRATION_V10, 11: _MIGRATION_V11, 12: _MIGRATION_V12, 13: _MIGRATION_V13, 14: _MIGRATION_V14, 15: _MIGRATION_V15, 16: _MIGRATION_V16, 17: _MIGRATION_V17,
+    18: _MIGRATION_V18,
 }
 SCHEMA_VERSION = max(MIGRATIONS)
 
@@ -278,12 +315,13 @@ def create_run(
         if conn.execute("SELECT 1 FROM runs WHERE status='executando'").fetchone():
             raise Conflict("Já existe uma execução em andamento")
         run_id = conn.execute(
-            "INSERT INTO runs (inicio, status, conjunto, conjunto_id, localidade, modalidade, janela_dias) "
-            "VALUES (?, 'executando', ?, ?, ?, ?, ?)",
+            "INSERT INTO runs (inicio, status, conjunto, conjunto_id, localidade, modalidade, janela_dias, duplicadas) "
+            "VALUES (?, 'executando', ?, ?, ?, ?, ?, 0)",
             (now, conjunto, *(parametros.get(k) for k in ("conjunto_id", "localidade", "modalidade", "janela_dias"))),
         ).lastrowid
         conn.executemany(
-            "INSERT INTO run_sources (run_id, fonte, status, scanner_versao) VALUES (?, ?, 'aguardando', ?)",
+            "INSERT INTO run_sources (run_id, fonte, status, scanner_versao, abertas, ja_conhecidas, excluidas_palavra, "
+            "excluidas_local, excluidas_modalidade, abaixo_pontos) VALUES (?, ?, 'aguardando', ?, 0, 0, 0, 0, 0, 0)",
             [(run_id, fonte, versions.get(fonte, "")) for fonte in fontes],
         )
         conn.commit()

@@ -238,3 +238,46 @@ def test_linkedin_modalidade_vem_da_legenda_do_card(settings, legenda, esperado)
 def test_indeed_modalidade_vem_da_localidade_e_dos_itens_do_card(settings, location, texto, esperado):
     raw = {"id": "a", "title": "Engenheiro", "company": "ACME", "location": location, "text": texto}
     assert IndeedSite(settings).to_job(raw).modalidade == esperado
+
+
+def test_ordenar_por_data_envia_sort_date_no_indeed_e_sortby_dd_no_linkedin(settings):
+    configurada = with_busca(settings, ordenar_por_data=True)
+    assert parse_qs(urlsplit(IndeedSite(configurada).search_url("x", 0)).query)["sort"] == ["date"]
+    assert parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)["sortBy"] == ["DD"]
+
+
+def test_sem_ordenar_por_data_mantem_a_relevancia_padrao_das_plataformas(settings):
+    configurada = with_busca(settings, ordenar_por_data=False)
+    assert "sort" not in parse_qs(urlsplit(IndeedSite(configurada).search_url("x", 0)).query)
+    assert "sortBy" not in parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)
+
+
+def test_sem_localidade_o_linkedin_busca_no_padrao_configurado_e_nao_no_perfil(settings):
+    configurada = with_busca(settings, localidades=[], localidade_padrao_linkedin="Brasil")
+    assert parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)["location"] == ["Brasil"]
+    assert "l" not in parse_qs(urlsplit(IndeedSite(configurada).search_url("x", 0)).query)
+
+
+def test_sem_localidade_o_linkedin_recebe_geoid_que_sobrevive_ao_redirecionamento(settings):
+    configurada = with_busca(settings, localidades=[], geoid_padrao_linkedin="106057199")
+    assert parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)["geoId"] == ["106057199"]
+
+
+def test_estado_escolhido_envia_o_geoid_do_estado_ao_linkedin(settings):
+    configurada = with_busca(
+        settings, localidades=["São Paulo"], geoid_padrao_linkedin="106057199",
+        geoid_linkedin_por_estado={"São Paulo": "105871508"},
+    )
+    assert parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)["geoId"] == ["105871508"]
+
+
+def test_estado_sem_geoid_cai_no_geoid_padrao(settings):
+    configurada = with_busca(
+        settings, localidades=["Acre"], geoid_padrao_linkedin="106057199", geoid_linkedin_por_estado={},
+    )
+    assert parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)["geoId"] == ["106057199"]
+
+
+def test_localidade_escolhida_prevalece_sobre_o_padrao_do_linkedin(settings):
+    configurada = with_busca(settings, localidades=["São Paulo"], localidade_padrao_linkedin="Brasil")
+    assert parse_qs(urlsplit(LinkedInSite(configurada).search_url("x", 0)).query)["location"] != ["Brasil"]

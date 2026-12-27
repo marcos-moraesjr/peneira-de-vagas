@@ -79,6 +79,7 @@ class LinkedInSite:
         params = {
             "keywords": termo,
             "f_TPR": f"r{self._settings.busca.janela_dias * 24 * SECONDS_PER_HOUR}",
+            **({"sortBy": "DD"} if self._settings.busca.ordenar_por_data else {}),
             "start": start,
         }
         params.update(platform_params(self.name, self._settings))

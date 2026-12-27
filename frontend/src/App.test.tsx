@@ -35,7 +35,7 @@ describe("App", () => {
     mockApi(routes);
     renderWithClient(<App />);
     expect(await screen.findByRole("button", { name: "Buscar agora" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Estado da busca" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Modalidade da busca" })).toBeInTheDocument();
   });
 
   it("indica API e banco ok", async () => {

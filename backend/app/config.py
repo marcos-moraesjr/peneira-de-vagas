@@ -42,6 +42,10 @@ class Busca:
     janela_dias: int
     localidades: list[str]
     modalidade: list[str]
+    ordenar_por_data: bool
+    localidade_padrao_linkedin: str
+    geoid_padrao_linkedin: str
+    geoid_linkedin_por_estado: dict[str, str]
 
 
 @dataclass(frozen=True)

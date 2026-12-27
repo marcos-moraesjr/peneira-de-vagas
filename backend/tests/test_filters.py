@@ -66,3 +66,11 @@ def test_genero_e_plural_nao_atrapalham():
 
 def test_engenharia_nao_casa_com_engenheiro():
     assert make_filter().evaluate("Engenharia Mecânica", "").approved is False
+
+
+def test_lista_os_termos_de_exclusao_que_casaram_e_pontua_ignorando_exclusoes():
+    flt = Filter(["mecanico"], ["junior", "vendas", "estagio"], 3, 1, 3)
+
+    assert flt.matched_exclusions("Mecânico Júnior", "vaga de vendas") == ["junior", "vendas"]
+    assert flt.score("Mecânico Júnior", "") == 3
+    assert flt.evaluate("Mecânico Júnior", "").score == 0

@@ -9,7 +9,6 @@ class HealthOut(BaseModel):
 
 class RunIn(BaseModel):
     fontes: list[str] | None = None  # None = todas as fontes
-    localidade: str | None = None
     modalidade: str | None = None
     janela_dias: int | None = None
     conjunto_ids: list[int] | None = None  # sequência: uma execução por conjunto, na ordem; None = só o ativo
@@ -132,6 +131,11 @@ class ConjuntoOut(BaseModel):
     id: int
     nome: str
     ativo: bool
+    estado: str  # estado da busca do conjunto; "" = sem definição
+
+
+class ConjuntoEstadoIn(BaseModel):
+    estado: str
 
 
 class KeywordIn(BaseModel):
@@ -214,3 +218,51 @@ class LogsOut(BaseModel):
 
 class LogsCleared(BaseModel):
     execucoes_removidas: int
+
+
+class ContadoresOut(BaseModel):
+    lidas: int | None
+    abertas: int | None
+    aprovadas: int | None
+    novas: int | None
+    ja_conhecidas: int | None
+    excluidas_palavra: int | None
+    excluidas_local: int | None
+    excluidas_modalidade: int | None
+    abaixo_pontos: int | None
+
+
+class ContadoresFonteOut(ContadoresOut):
+    fonte: str
+
+
+class EstatisticasOut(BaseModel):
+    fontes: list[ContadoresFonteOut]
+    total: ContadoresOut
+    duplicadas: int | None
+    execucoes: int
+    execucoes_sem_dados: int
+
+
+class DescartadaOut(BaseModel):
+    id: int
+    conjunto_id: int
+    conjunto: str
+    fonte: str
+    id_da_vaga: str
+    titulo: str
+    empresa: str
+    link: str
+    localidade: str
+    modalidade: str
+    publicada_em: str | None
+    termos_exclusao: str
+    pontos: int
+    parcial: bool
+    descartada_em: str
+
+
+class DescartadasPage(BaseModel):
+    items: list[DescartadaOut]
+    total: int
+    termos: list[str]

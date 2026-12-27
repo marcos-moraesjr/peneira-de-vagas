@@ -17,3 +17,6 @@ export type Scanner = Schemas["ScannerOut"];
 export type Atualizacao = Schemas["AtualizacaoOut"];
 export type Logs = Schemas["LogsOut"];
 export type BrowserStatus = Schemas["BrowserOut"];
+export type Estatisticas = Schemas["EstatisticasOut"];
+export type Contadores = Schemas["ContadoresOut"];
+export type DescartadasPage = Schemas["DescartadasPage"];

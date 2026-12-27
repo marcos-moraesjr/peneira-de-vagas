@@ -1,0 +1,87 @@
+import pytest
+
+from backend.app import db
+from backend.app.services import keywords
+from backend.tests.api_support import NOW, StubSource, job, make_client
+
+
+@pytest.fixture
+def client(settings):
+    vagas = [job("1"), job("2", "Engenheiro Mecânico Júnior", empresa="Zeta")]
+    with make_client(settings, [StubSource(jobs=vagas)]) as test_client:
+        conn = db.connect(settings.geral.db_path)
+        conn.execute("DELETE FROM keywords")
+        keywords.add(conn, settings, "mecanico", "busca", NOW)
+        keywords.add(conn, settings, "junior", "exclusao", NOW)
+        conn.close()
+        assert test_client.post("/api/runs", json={}).status_code == 202
+        yield test_client
+
+
+def descartadas(client, **params):
+    return client.get("/api/descartadas", params=params).json()
+
+
+def test_lista_o_cemiterio_com_a_palavra_que_barrou_e_filtra_por_termo(client):
+    pagina = descartadas(client)
+
+    assert pagina["total"] == 1 and pagina["termos"] == ["junior"]
+    vaga = pagina["items"][0]
+    assert (vaga["id_da_vaga"], vaga["termos_exclusao"], vaga["pontos"], vaga["parcial"]) == ("2", "junior", 3, True)
+    assert vaga["conjunto"]
+    assert descartadas(client, termo="junior")["total"] == 1
+    assert descartadas(client, termo="jun")["total"] == 0
+
+
+def test_resgatar_move_para_a_lista_como_nova_e_nao_volta_ao_cemiterio(client):
+    id_ = descartadas(client)["items"][0]["id"]
+
+    resgatada = client.post(f"/api/descartadas/{id_}/resgatar")
+
+    assert resgatada.status_code == 200
+    assert (resgatada.json()["visto"], resgatada.json()["pontos"]) == (False, 3)
+    client.post("/api/runs", json={})
+    assert descartadas(client)["total"] == 0
+    assert client.get("/api/jobs").json()["total"] == 2
+
+
+def test_resgatar_inexistente_da_404(client):
+    assert client.post("/api/descartadas/999/resgatar").status_code == 404
+
+
+def test_recalcular_mantem_os_pontos_da_resgatada_e_atualiza_o_cemiterio(client):
+    client.post(f"/api/descartadas/{descartadas(client)['items'][0]['id']}/resgatar")
+
+    client.post("/api/jobs/recalcular")
+
+    assert [v["pontos"] for v in client.get("/api/jobs").json()["items"]] == [3, 3]
+
+
+def test_apagar_vagas_do_conjunto_apaga_o_cemiterio(client):
+    client.delete("/api/jobs")
+
+    assert descartadas(client)["total"] == 0
+
+
+def test_estatisticas_de_uma_execucao_e_de_todas(client):
+    client.post("/api/runs", json={})
+    ultima = client.get("/api/runs").json()[0]["id"]
+
+    uma = client.get("/api/estatisticas", params={"run_id": ultima}).json()
+    todas = client.get("/api/estatisticas").json()
+
+    assert (uma["total"]["lidas"], uma["total"]["excluidas_palavra"], uma["total"]["ja_conhecidas"]) == (2, 1, 1)
+    assert uma["fontes"][0]["fonte"] == "stub"
+    assert (todas["execucoes"], todas["total"]["lidas"], todas["total"]["excluidas_palavra"]) == (2, 4, 2)
+
+
+def test_estatisticas_de_execucao_antiga_vem_sem_dados(client, settings):
+    conn = db.connect(settings.geral.db_path)
+    conn.execute("UPDATE run_sources SET excluidas_palavra=NULL")
+    conn.commit()
+    conn.close()
+
+    todas = client.get("/api/estatisticas").json()
+
+    assert todas["total"]["excluidas_palavra"] is None and todas["execucoes_sem_dados"] == 1
+    assert client.get("/api/estatisticas", params={"run_id": 999}).status_code == 404

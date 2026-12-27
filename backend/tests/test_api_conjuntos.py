@@ -9,12 +9,12 @@ from backend.tests.api_support import StubSource, job, make_client
 @pytest.fixture
 def dois_conjuntos(settings):
     """Conjunto 1 com as vagas 1 e 2; conjunto "B" (ativo) com a vaga 9."""
-    fonte = StubSource(jobs=[job("1"), job("2")])
+    fonte = StubSource(jobs=[job("1"), job("2", titulo="Engenheiro Mecânico Sênior")])  # títulos distintos: não são duplicadas
     with make_client(settings, [fonte]) as test_client:
         test_client.post("/api/runs")
         outro = test_client.post("/api/conjuntos", json={"nome": "B"}).json()["id"]
         test_client.post("/api/keywords", json={"termo": "Engenheiro Mecânico", "tipo": "busca"})
-        fonte._jobs = [job("9")]
+        fonte._jobs = [job("9", titulo="Engenheiro Mecânico Pleno")]  # outra vaga: igual à do conjunto 1 seria duplicada
         test_client.post("/api/runs")
         yield test_client, outro
 
@@ -95,9 +95,12 @@ def test_recalcular_pontuacao_vale_para_todos_os_conjuntos_cada_um_com_as_suas_p
         Job("1", "Engenheiro Mecânico Projetista", "ACME", "https://x/1", "", "stub"),
         Job("2", "Engenheiro Mecânico", "Beta", "https://x/2", "", "stub"),
     ]
-    with make_client(settings, [StubSource(jobs=vagas)]) as client:
+    fonte = StubSource(jobs=vagas)
+    with make_client(settings, [fonte]) as client:
         ativo_a = next(c["id"] for c in client.get("/api/conjuntos").json() if c["ativo"])
         client.post("/api/runs")  # conjunto A (palavras padrão): 2 vagas
+        # outra empresa: a mesma vaga de A seria duplicada em B
+        fonte._jobs = [Job("3", "Engenheiro Mecânico Projetista", "Gama", "https://x/3", "", "stub")]
         b = client.post("/api/conjuntos", json={"nome": "B"}).json()["id"]
         client.post(f"/api/conjuntos/{b}/ativar")
         client.post("/api/keywords", json={"termo": "Projetista", "tipo": "busca"})
@@ -196,11 +199,12 @@ def test_retomar_continua_a_mesma_execucao_da_pagina_gravada_com_os_parametros_o
 
     monkeypatch.setattr(runs_route, "build_sources", build)
     with make_client(settings, [fonte]) as test_client:
-        primeira = test_client.post("/api/runs", json={"localidade": "São Paulo", "modalidade": "remoto", "janela_dias": 7}).json()["id"]
+        test_client.put("/api/conjuntos/1/estado", json={"estado": "São Paulo"})
+        primeira = test_client.post("/api/runs", json={"modalidade": "remoto", "janela_dias": 7}).json()["id"]
         assert test_client.get(f"/api/runs/{primeira}").json()["fontes"][0]["status"] == "falha"
 
         # a barra mudou depois da falha: a retomada ignora e refaz a mesma busca
-        resposta = test_client.post("/api/runs", json={"retomar_run_id": primeira, "janela_dias": 1, "localidade": "Bahia"})
+        resposta = test_client.post("/api/runs", json={"retomar_run_id": primeira, "janela_dias": 1})
 
         assert (resposta.status_code, resposta.json()["id"]) == (202, primeira)
         run = test_client.get(f"/api/runs/{primeira}").json()

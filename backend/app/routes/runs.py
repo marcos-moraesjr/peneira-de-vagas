@@ -53,17 +53,22 @@ def start_run(
     if body and body.retomar_run_id is not None:
         return _resume_run(request, body, conn, settings, now)
     parametros = {
-        "localidade": body.localidade.strip() if body and body.localidade is not None else None,
         "modalidade": body.modalidade.strip() if body and body.modalidade is not None else None,
         "janela_dias": body.janela_dias if body else None,
     }
-    run_settings = _com_parametros(settings, **parametros)
+    run_settings = _com_parametros(settings, None, **parametros)
     custom_search = any(value is not None for value in parametros.values())
     sources = build_sources(run_settings, request.app.state.gate) if custom_search else request.app.state.sources_factory()
-    sources = _fontes_pedidas(sources, body.fontes if body else None)
+    fontes = body.fontes if body else None
+    sources = _fontes_pedidas(sources, fontes)
+
+    def fontes_para(config: Settings) -> list:
+        """Fontes refeitas para o estado de um conjunto da sequência (mesmas plataformas da largada)."""
+        return _fontes_pedidas(build_sources(config, request.app.state.gate), fontes)
+
     run_id = run_service.start_run(
         conn, run_settings, sources, now, request.app.state.spawn, request.app.state.manifest,
-        body.conjunto_ids if body else None, parametros,
+        body.conjunto_ids if body else None, parametros, fontes_para,
     )
     return RunStarted(id=run_id)
 

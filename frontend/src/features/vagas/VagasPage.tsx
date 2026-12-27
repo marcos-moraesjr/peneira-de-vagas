@@ -46,6 +46,8 @@ const FIRST_DIRECTION: Record<SortColumn, "asc" | "desc"> = {
   publicada_em: "desc",
   encontrada_em: "desc",
   pontos: "desc",
+  candidatada_em: "desc",
+  excluida_em: "desc",
 };
 
 /** Clique na mesma coluna: direção inicial → inversa → sem ordenação (volta à ordem padrão). */
@@ -68,7 +70,6 @@ export function VagasPage() {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<Sort>(null);
   const [conjuntoEscolhido, setConjuntoEscolhido] = useState<number | typeof TODOS | null>(TODOS);
-  const [localidade, setLocalidade] = useState("");
   const [modalidadeBusca, setModalidadeBusca] = useState("");
   const [janelaDias, setJanelaDias] = useState<string | undefined>();
 
@@ -119,12 +120,8 @@ export function VagasPage() {
   }
 
   function runSearch(sources: string[] | null) {
-    // O estado escolhido na busca também define o recorte inicial da lista.
-    // Sem isso, vagas antigas do conjunto continuam visíveis e parecem ter
-    // ignorado o filtro, especialmente quando a Gupy não traz novas vagas.
-    setLocal(localidade);
     setPage(1);
-    startRun.mutate({ fontes: sources, ...(localidade ? { localidade } : {}), ...(modalidadeBusca ? { modalidade: modalidadeBusca } : {}), ...(janelaDias ? { janela_dias: Number(janelaDias) } : {}), ...(sequencia.length ? { conjunto_ids: sequencia } : {}) });
+    startRun.mutate({ fontes: sources, ...(modalidadeBusca ? { modalidade: modalidadeBusca } : {}), ...(janelaDias ? { janela_dias: Number(janelaDias) } : {}), ...(sequencia.length ? { conjunto_ids: sequencia } : {}) });
   }
 
   return (
@@ -137,8 +134,6 @@ export function VagasPage() {
         starting={startRun.isPending}
         sources={SOURCES}
         onSearch={runSearch}
-        estado={localidade}
-        onEstadoChange={setLocalidade}
         modalidade={modalidadeBusca}
         onModalidadeChange={setModalidadeBusca}
         janelaDias={janelaDiasBusca}
