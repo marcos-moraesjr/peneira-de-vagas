@@ -42,3 +42,13 @@ def test_descricao_mais_antiga_que_o_prazo_e_apagada_e_a_vaga_reaberta(conn, set
     fonte.enrich_calls.clear()
     run_all(conn, settings, [fonte])
     assert fonte.enrich_calls == [["1"]]
+
+
+def test_loga_o_destino_das_vagas_de_cada_pagina(conn, settings, caplog):
+    fonte = FakeSource(jobs=[job("1", titulo="Pintor")], enriched_trecho="descrição completa sem nada da busca")
+    run_all(conn, settings, [fonte])
+
+    with caplog.at_level("INFO"):
+        run_all(conn, settings, [fonte])
+
+    assert "Triagem da pagina: fonte=fake vagas=1 conhecidas=0 descartadas=0 do_cache=1 a_abrir=0" in caplog.text

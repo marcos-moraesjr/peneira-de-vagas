@@ -3,13 +3,13 @@
 # registre no changelog de docs/SCANNERS.md. Regras de versão e procedimento: docs/SCANNERS.md.
 
 [linkedin]
-versao = "1.17.1"
+versao = "1.18.0"
 explorado_em = "2026-12-27"
 gerado_por = "Claude"
 referencia = "docs/SCANNERS.md §LinkedIn"
 
 [indeed]
-versao = "1.19.0"
+versao = "1.20.0"
 explorado_em = "2026-12-27"
 gerado_por = "Claude"
 referencia = "docs/SCANNERS.md §Indeed"

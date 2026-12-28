@@ -43,6 +43,33 @@ def test_para_quando_a_pagina_so_traz_vagas_repetidas(settings):
     assert len(nav.opened) == 2
 
 
+def test_pagina_so_com_vagas_de_outro_termo_nao_encerra_o_termo(settings):
+    nav = FakeNavigator(
+        {
+            "https://site/?q=a&start=0": {"raw": [card(1), card(2)]},
+            "https://site/?q=b&start=0": {"raw": [card(1), card(2)]},
+            "https://site/?q=b&start=2": {"raw": [card(3)]},
+        }
+    )
+    source, *_ = make_source(com_paginas(settings, 2), nav)
+    assert [j.id for j in source.search(["a", "b"])] == ["1", "2", "3"]
+
+
+@pytest.mark.parametrize(
+    "segunda_pagina, motivo",
+    [([], "pagina_vazia"), ([card(1)], "so_repetidas"), ([card(2)], "limite_de_paginas")],
+)
+def test_loga_os_cards_de_cada_pagina_e_o_motivo_da_parada(settings, caplog, segunda_pagina, motivo):
+    nav = FakeNavigator({"https://site/?q=x&start=0": {"raw": [card(1)]}, "https://site/?q=x&start=2": {"raw": segunda_pagina}})
+    source, *_ = make_source(com_paginas(settings, 2), nav)
+
+    with caplog.at_level("INFO"):
+        source.search(["x"])
+
+    assert "Pagina lida: fonte=fake termo='x' inicio=0 cards=1 novas_no_termo=1 ineditas=1" in caplog.text
+    assert f"Termo encerrado: fonte=fake termo='x' motivo={motivo}" in caplog.text
+
+
 def com_paginas(settings, paginas):
     return replace(settings, limites=replace(settings.limites, max_paginas_por_termo=paginas))
 

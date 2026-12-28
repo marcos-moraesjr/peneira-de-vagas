@@ -78,6 +78,7 @@ def test_abrir_lanca_o_chrome_com_perfil_dedicado_e_porta_so_local(settings, tmp
     assert "--remote-debugging-port=9222" in comando
     assert "--remote-debugging-address=127.0.0.1" in comando
     assert f"--user-data-dir={cfg.geral.chrome_profile_dir}" in comando
+    assert "--disable-backgrounding-occluded-windows" in comando
 
 
 def test_abrir_com_chrome_ja_aberto_nao_lanca_outro(settings):

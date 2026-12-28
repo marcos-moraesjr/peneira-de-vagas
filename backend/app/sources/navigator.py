@@ -1,6 +1,7 @@
 """Aba do Chrome dedicado via CDP: abre e lê páginas, traduz os erros do Playwright e gerencia a sessão."""
 import logging
 import random
+import threading
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
@@ -21,6 +22,8 @@ log = logging.getLogger(__name__)
 
 
 SNAPSHOT_TEXT_CHARS = 3000
+# fontes em paralelo fecham as abas em threads diferentes: contar e fechar precisa ser uma operação só
+_FECHAMENTO_DE_ABA = threading.Lock()
 
 
 class Navigator(Protocol):
@@ -199,17 +202,23 @@ def make_pause(minimum_s: float, maximum_s: float, sleep: Callable[[float], None
     return lambda: sleep(random.uniform(minimum_s, maximum_s))
 
 
-def close_project_tab(cdp_url: str, target_id: str, client=httpx) -> None:
-    """Fecha, por HTTP, só a aba do projeto que travou: o Playwright não pode ser chamado de outra thread.
-
-    Se for a única aba, abre outra antes, para o Chrome continuar aberto."""
+def keep_chrome_open(cdp_url: str, client) -> None:
+    """Fechar a última aba encerra o Chrome: se só resta uma, abre outra antes."""
     base = cdp_url.rstrip("/")
     try:
         tabs = client.get(f"{base}/json/list").json()
         if sum(tab.get("type") == "page" for tab in tabs) <= 1:
             client.put(f"{base}/json/new")
-        client.get(f"{base}/json/close/{target_id}")
-    except (httpx.HTTPError, ValueError) as error:
+    except (client.HTTPError, ValueError) as error:
+        log.warning("Não foi possível garantir outra aba em %s: %s", base, error)
+
+
+def close_project_tab(cdp_url: str, target_id: str, client=httpx) -> None:
+    """Fecha, por HTTP, só a aba do projeto que travou: o Playwright não pode ser chamado de outra thread."""
+    keep_chrome_open(cdp_url, client)
+    try:
+        client.get(f"{cdp_url.rstrip('/')}/json/close/{target_id}")
+    except httpx.HTTPError as error:
         log.warning("Não foi possível fechar a aba travada %s: %s", target_id, error)
 
 
@@ -218,8 +227,33 @@ def _closable(settings: Settings, parada: Parada | None, context, page) -> Abstr
     if parada is None:
         return nullcontext()
     with _page_errors():
-        target_id = context.new_cdp_session(page).send("Target.getTargetInfo")["targetInfo"]["targetId"]
+        target_id = _target_id(context, page)
     return parada.aba(lambda: close_project_tab(settings.navegador.cdp_url, target_id))
+
+
+def _target_id(context, page) -> str:
+    return context.new_cdp_session(page).send("Target.getTargetInfo")["targetInfo"]["targetId"]
+
+
+def _nova_janela(browser, context, timeout_ms: int):
+    """Aba em segundo plano não renderiza e a fonte paralela quase para: cada uma ganha a própria janela.
+
+    A página é achada pelo alvo criado, porque as outras fontes abrem janelas ao mesmo tempo."""
+    criado = browser.new_browser_cdp_session().send("Target.createTarget", {"url": "about:blank", "newWindow": True})
+    return _pagina_do_alvo(context, criado["targetId"], timeout_ms)
+
+
+def _pagina_do_alvo(context, alvo: str, timeout_ms: int):
+    """O evento "page" pode chegar durante a consulta de outra aba: só espera quando não há aba por consultar."""
+    vistas = []
+    while True:
+        novas = [page for page in context.pages if page not in vistas]
+        if not novas:
+            context.wait_for_event("page", timeout=timeout_ms)
+        for page in novas:
+            if _target_id(context, page) == alvo:
+                return page
+            vistas.append(page)
 
 
 def playwright_session(settings: Settings, parada: Parada | None = None) -> AbstractContextManager[Navigator]:
@@ -245,7 +279,8 @@ def playwright_session(settings: Settings, parada: Parada | None = None) -> Abst
                 ) from error
             context = browser.contexts[0] if browser.contexts else browser.new_context()
             with _page_errors():
-                page = context.new_page()
+                paralela = settings.navegador.abas_paralelas
+                page = _nova_janela(browser, context, timeout_ms) if paralela else context.new_page()
             keep_open = False
             try:
                 with _closable(settings, parada, context, page):
@@ -255,7 +290,8 @@ def playwright_session(settings: Settings, parada: Parada | None = None) -> Abst
                 raise
             finally:
                 if not keep_open:
-                    with suppress(PlaywrightError):  # aba já fechada não pode esconder o erro original
+                    with _FECHAMENTO_DE_ABA, suppress(PlaywrightError):  # aba já fechada não esconde o erro original
+                        keep_chrome_open(settings.navegador.cdp_url, httpx)
                         page.close()
         finally:
             playwright.stop()

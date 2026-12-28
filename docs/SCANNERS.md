@@ -182,6 +182,7 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.16.0 | 2026-12-27 | Cronometra cada etapa da busca (`tempos_execucao`). Mesma extração |
 | 1.17.0 | 2026-12-27 | Ler e gravar contam no intervalo entre cliques em vaga; a espera fica antes do próximo clique ou página. Mesma extração |
 | 1.17.1 | 2026-12-27 | Data "Compartilhada há N…" passa a ser lida (antes a vaga ficava sem data); tempo de rolagem, pausa e extração dos cards no log. Observado no DOM real |
+| 1.18.0 | 2026-12-27 | Página só com vagas de outro termo não encerra a paginação; log de cards por página e do motivo da parada. Mesma extração |
 
 ### Indeed
 
@@ -207,6 +208,7 @@ Linhas por versão, da mais antiga à mais nova. Convenção: **não verificado*
 | 1.17.0 | 2026-12-27 | Só lê a descrição depois que o painel troca de vaga (antes podia gravar a da anterior) |
 | 1.18.0 | 2026-12-27 | Cronometra cada etapa da busca (`tempos_execucao`). Mesma extração |
 | 1.19.0 | 2026-12-27 | Ler e gravar contam no intervalo entre cliques em vaga; a espera fica antes do próximo clique ou página. Mesma extração |
+| 1.20.0 | 2026-12-27 | Página só com vagas de outro termo não encerra a paginação; log de cards por página e do motivo da parada. Mesma extração |
 
 ### Gupy
 

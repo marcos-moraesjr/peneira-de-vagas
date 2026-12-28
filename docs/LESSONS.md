@@ -57,6 +57,34 @@ Crie conforme a necessidade; sugestão inicial:
 
 ## Entradas
 
+### Janela nova não achada no modo paralelo (2026-12-28)
+- **Contexto**: LinkedIn e Indeed falhavam com `Timeout 30000ms exceeded while waiting for event "page"`.
+- **Causa raiz** (inferida do código, reproduzida com falso): o evento chegava durante a consulta das outras abas, fora da lista já copiada.
+- **Impacto**: as duas fontes sem nenhuma vaga.
+- **Correção**: `_pagina_do_alvo` relê `context.pages` e só espera o evento sem aba por consultar.
+- **Risco futuro**: evento do Playwright síncrono pode chegar em qualquer chamada; conferir o estado antes de esperar.
+
+### Fontes paralelas quase paravam na aba de segundo plano (2026-12-27)
+- **Contexto**: com `abas_paralelas`, LinkedIn levou 98 s para abrir e 79 s nos cards (normal: ~5 s e ~1 s); Indeed, 71 s.
+- **Causa raiz** (inferida do log): as abas dividiam uma janela, e o Chrome não renderiza aba oculta.
+- **Impacto**: busca paralela parecia travada.
+- **Correção**: uma janela por fonte e Chrome com `--disable-backgrounding-occluded-windows`.
+- **Risco futuro**: janela minimizada ainda para de renderizar; confirmar os tempos numa execução real.
+
+### Chrome dedicado encerrava na troca de conjunto (2026-12-27)
+- **Contexto**: em sequência de conjuntos, o segundo falhava com `ECONNREFUSED 127.0.0.1:9222`.
+- **Causa raiz** (inferida do log e do código): cada fonte fechava a própria aba; fechar a última encerra o Chrome.
+- **Impacto**: conjuntos seguintes sem LinkedIn e Indeed, e sequência encerrada.
+- **Correção**: `keep_chrome_open` abre outra aba antes de fechar a última, sob trava entre as fontes paralelas.
+- **Risco futuro**: todo fechamento de aba passa por `keep_chrome_open`.
+
+### Paginação do termo parava em vagas de outro termo (2026-12-27)
+- **Contexto**: o usuário notou que o Indeed encerrava rápido; na execução das 20:52, termos pararam antes do limite de páginas.
+- **Causa raiz**: a parada contava como repetida a vaga já achada por outro termo, contra a regra do ARCHITECTURE.md.
+- **Impacto**: com termos parecidos, páginas seguintes com vagas novas podiam não ser lidas (LinkedIn e Indeed). Sem número: o log não registrava cards nem motivo.
+- **Correção**: só vagas do próprio termo encerram a paginação; log por página e motivo da parada; scanners `linkedin` 1.18.0 e `indeed` 1.20.0.
+- **Risco futuro**: mais páginas abertas, até `max_paginas_por_termo`; observar 429 e o `motivo=` no log.
+
 ### LinkedIn: HTTP 429 na página 2 após rajada de cliques de detalhe (2026-10-15)
 - **Contexto**: três execuções seguidas (14:18, 14:30, 15:20) falharam ao abrir `start=25` do termo "Engenheiro Mecânico" com HTTP 429, sempre depois de a página 1 abrir normalmente.
 - **Causa raiz** (inferida do código e dos logs): depois de abrir cada painel de vaga a fonte esperava só a pausa de rolagem (0,25–0,7 s). Cada clique gera requisições internas do site; até 25 cliques em poucos segundos precediam a navegação da página 2, que recebia o 429.

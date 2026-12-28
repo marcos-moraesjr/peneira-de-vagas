@@ -1,4 +1,5 @@
 """Coleta de uma fonte numa execução: triagem, gravação das aprovadas e contagem dos descartes."""
+import logging
 import sqlite3
 
 from .. import db
@@ -7,6 +8,8 @@ from ..sources.types import Job
 from . import cache_detalhe, cemiterio
 from .filters import Filter
 from .triagem import Triagem, triar_detalhe, triar_lista
+
+log = logging.getLogger(__name__)
 
 # Fontes cuja lista já traz a descrição: não há página de detalhe aberta.
 FONTES_SEM_PAGINA = ("gupy",)
@@ -22,7 +25,7 @@ class Coleta:
         filtrar: bool, conjunto_id: int, run_id: int, agora: str,
     ):
         self._conn, self._settings, self._flt, self._filtrar = conn, settings, flt, filtrar
-        self._abre_pagina = fonte not in FONTES_SEM_PAGINA
+        self._fonte, self._abre_pagina = fonte, fonte not in FONTES_SEM_PAGINA
         self._conjunto_id, self._run_id, self._agora = conjunto_id, run_id, agora
         # retomada: os contadores já gravados na linha da fonte continuam somando (zeros numa execução nova)
         linha = conn.execute(f"SELECT {', '.join(CONTADORES)} FROM run_sources WHERE run_id=? AND fonte=?", (run_id, fonte)).fetchone()
@@ -41,7 +44,16 @@ class Coleta:
             return unknown
         triagem = triar_lista(unknown, self._flt, self._settings)
         self._descartar(triagem, parcial=True)
-        return self._separar_nao_lidas(triagem.aprovadas)
+        a_abrir = self._separar_nao_lidas(triagem.aprovadas)
+        self._log_triagem(len(page), conhecidas, len(unknown) - len(triagem.aprovadas), len(triagem.aprovadas), a_abrir)
+        return a_abrir
+
+    def _log_triagem(self, vagas: int, conhecidas: int, descartadas: int, aprovadas: int, a_abrir: list[Job]) -> None:
+        """Explica por que uma página de resultados passa sem vaga aberta."""
+        log.info(
+            "Triagem da pagina: fonte=%s vagas=%d conhecidas=%d descartadas=%d do_cache=%d a_abrir=%d",
+            self._fonte, vagas, conhecidas, descartadas, aprovadas - len(a_abrir), len(a_abrir),
+        )
 
     def _separar_nao_lidas(self, jobs: list[Job]) -> list[Job]:
         """Avalia na hora as vagas já lidas e devolve só as que precisam abrir a página."""

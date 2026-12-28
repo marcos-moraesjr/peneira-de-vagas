@@ -10,4 +10,5 @@ if (-not (Test-Path $chrome)) { Write-Error "Chrome não encontrado."; exit 1 }
   --remote-debugging-port=9222 `
   --remote-debugging-address=127.0.0.1 `
   --user-data-dir="$root\data\chrome-profile" `
-  --no-first-run
+  --no-first-run `
+  --disable-backgrounding-occluded-windows

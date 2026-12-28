@@ -334,7 +334,8 @@ class BrowserSource:
         on_page: Callable[[int], None] | None = None,
     ) -> None:
         """Abre até `max_paginas_por_termo` páginas de resultados do termo, a partir de `first_page`; para antes se a
-        página vier vazia ou só repetir vagas que este termo já viu. Vaga já achada por outro termo fica com o primeiro.
+        página vier vazia ou só repetir vagas que este termo já viu. Vaga já achada por outro termo fica com o primeiro
+        e não é reaberta, mas não encerra a paginação deste.
         `on_page` recebe o número da próxima página depois de concluir cada uma (a última do termo não avisa)."""
         seen: set[str] = set()
         max_pages = self._settings.limites.max_paginas_por_termo
@@ -352,22 +353,27 @@ class BrowserSource:
             )
             if not raws:
                 self._check_layout(navigator, start)
-                return
-            page = [
-                replace(job, palavra_chave=termo)
-                for job in map(self._site.to_job, raws)
-                if job and job.id not in seen and job.id not in found
-            ]
+                return self._log_fim_do_termo(termo, "pagina_vazia")
+            page = [job for job in map(self._site.to_job, raws) if job and job.id not in seen]
+            ineditas = [replace(job, palavra_chave=termo) for job in page if job.id not in found]
+            log.info(
+                "Pagina lida: fonte=%s termo=%r inicio=%d cards=%d novas_no_termo=%d ineditas=%d",
+                self.name, termo, start, len(raws), len(page), len(ineditas),
+            )
             if not page:
-                return
-            for job in page:
-                seen.add(job.id)
+                return self._log_fim_do_termo(termo, "so_repetidas")
+            seen.update(job.id for job in page)
+            for job in ineditas:
                 found.setdefault(job.id, job)
-            if select_jobs:
-                selected = select_jobs(page)
+            if select_jobs and ineditas:
+                selected = select_jobs(ineditas)
                 self._enrich_jobs(navigator, selected, self._settings.filtro.trecho_max_chars, on_job)
             if on_page and page_number + 1 < max_pages:
                 on_page(page_number + 1)
+        self._log_fim_do_termo(termo, "limite_de_paginas")
+
+    def _log_fim_do_termo(self, termo: str, motivo: str) -> None:
+        log.info("Termo encerrado: fonte=%s termo=%r motivo=%s", self.name, termo, motivo)
 
     def _read_cards(self, navigator: Navigator) -> list[dict]:
         if self._site.lazy_cards:

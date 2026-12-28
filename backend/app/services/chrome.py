@@ -45,6 +45,8 @@ def _command(settings: Settings, executable: Path) -> list[str]:
         f"--remote-debugging-address={DEBUG_ADDRESS}",
         f"--user-data-dir={settings.geral.chrome_profile_dir}",
         "--no-first-run",
+        # janela coberta por outra conta como oculta no Windows e para de renderizar
+        "--disable-backgrounding-occluded-windows",
     ]
 
 
