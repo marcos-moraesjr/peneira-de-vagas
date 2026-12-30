@@ -39,11 +39,12 @@ class Filter:
     """Um termo casa quando todas as suas palavras aparecem, em qualquer ordem, ignorando plural e gênero."""
 
     def __init__(self, keywords: list[str], exclusions: list[str], peso_titulo: int, peso_descricao: int, min_score: int,
-                 min_exclusoes: int = 1, pontos_resgate: int = 0):
+                 min_exclusoes: int = 1, pontos_resgate: int = 0, empresas: list[str] = ()):
         self._keywords = [normalize(k) for k in keywords]
         self._exclusions = [normalize(e) for e in exclusions]
         self._peso_titulo = peso_titulo
         self._peso_descricao = peso_descricao
+        self._empresas = [normalize(e) for e in empresas]
         self._min_score = min_score
         self._min_exclusoes = min_exclusoes
         self._pontos_resgate = pontos_resgate  # 0 = sem resgate por pontos
@@ -53,11 +54,21 @@ class Filter:
         text = f"{normalize(titulo)} {normalize(trecho)}"
         return [term for term in self._exclusions if _contains_all_words(text, term)]
 
+    def blocked_companies(self, empresa: str) -> list[str]:
+        """Nomes excluídos (normalizados) contidos no nome da empresa, em palavras inteiras e seguidas."""
+        nome = f" {normalize(empresa)} "
+        return [termo for termo in self._empresas if f" {termo} " in nome]
+
     def excluded(self, titulo: str, trecho: str) -> bool:
         """Barrada: atinge o mínimo de palavras excluídas e não alcança os pontos de resgate."""
         if len(self.matched_exclusions(titulo, trecho)) < self._min_exclusoes:
             return False
         return not self._pontos_resgate or self.score(titulo, trecho) < self._pontos_resgate
+
+    def rescued(self, titulo: str, trecho: str) -> bool:
+        """Tem palavras de exclusão suficientes para cair, mas os pontos a salvaram."""
+        atingiu = len(self.matched_exclusions(titulo, trecho)) >= self._min_exclusoes
+        return atingiu and not self.excluded(titulo, trecho)
 
     @property
     def resgata_por_pontos(self) -> bool:

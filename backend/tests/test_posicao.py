@@ -109,4 +109,4 @@ def test_migracao_20_cria_as_colunas_de_termos(conn):
         tabela: [row["name"] for row in conn.execute(f"PRAGMA table_info({tabela})")] for tabela in ("runs", "run_sources")
     }
     assert "termos" in colunas["runs"] and "termos_pulados" in colunas["run_sources"]
-    assert db.SCHEMA_VERSION == 22
+    assert db.SCHEMA_VERSION == 23

@@ -9,6 +9,16 @@ const JOBS = [
 ];
 
 describe("JobsList (tabela)", () => {
+  it("vaga nova vinda do cemitério tem fundo laranja em vez de verde", () => {
+    const jobs = [makeJob(3, { resgatada: true }), makeJob(4)];
+    render(<JobsList jobs={jobs} onSeen={() => {}} onExcluir={() => {}} onCandidatar={() => {}} sort={null} onSort={() => {}} />);
+    const resgatada = screen.getByRole("row", { name: /Engenheiro Mecânico 3/ });
+    expect(resgatada).toHaveClass("bg-resgate/10");
+    expect(resgatada).not.toHaveClass("bg-sinal-ponto/10");
+    expect(within(resgatada).getByRole("img", { name: "Vaga nova vinda do cemitério" })).toHaveClass("bg-resgate");
+    expect(screen.getByRole("row", { name: /Engenheiro Mecânico 4/ })).toHaveClass("bg-sinal-ponto/10");
+  });
+
   it("mostra a coluna Candidatura com a data só quando há vagas candidatadas", () => {
     const props = { onSeen: () => {}, onExcluir: () => {}, onCandidatar: () => {}, sort: null, onSort: () => {} };
     const { rerender } = render(<JobsList jobs={JOBS} {...props} />);

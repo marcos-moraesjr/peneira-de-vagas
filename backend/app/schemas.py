@@ -36,6 +36,10 @@ class RunSourceOut(BaseModel):
     aprovadas: int
     novas: int
     scanner_versao: str
+    termo_atual: int | None = None
+    total_termos: int | None = None
+    termo: str | None = None
+    progresso: int | None = None
 
 
 class VerificationOut(BaseModel):
@@ -86,6 +90,7 @@ class JobOut(BaseModel):
     excluida_em: str | None
     candidatada: bool
     candidatada_em: str | None
+    resgatada: bool
 
 
 class JobsPage(BaseModel):
@@ -108,6 +113,7 @@ class MarkSeenIn(BaseModel):
     modalidade: str | None = None
     conjunto_id: int | None = None
     todos_conjuntos: bool = False
+    resgatadas: bool = False
 
 
 class MarkSeenOut(BaseModel):
@@ -117,6 +123,7 @@ class MarkSeenOut(BaseModel):
 class RecalcularOut(BaseModel):
     atualizadas: int
     total: int
+    excluidas: int
 
 
 class JobsCleared(BaseModel):

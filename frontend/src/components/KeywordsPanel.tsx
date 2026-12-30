@@ -22,12 +22,19 @@ const TEXTS: Record<KeywordType, { titulo: string; campo: string; vazio: string;
     vazio: "Nenhuma exclusão.",
     dica: "Vagas com esses termos são descartadas.",
   },
+  empresa: {
+    titulo: "Empresas excluídas",
+    campo: "Nova empresa excluída",
+    vazio: "Nenhuma empresa excluída.",
+    dica: "Vagas dessas empresas vão para o cemitério. O nome casa por palavras inteiras.",
+  },
 };
 
 const CHIP_COLORS: Record<KeywordType, string> = {
   busca: "border-sinal/40 bg-sinal-bg text-sinal-fg",
   ranking: "border-atencao/50 bg-atencao-bg text-atencao-fg",
   exclusao: "border-erro/40 bg-erro-bg text-erro-fg",
+  empresa: "border-erro/40 bg-erro-bg text-erro-fg",
 };
 
 export function KeywordsPanel({ tipo, titulo }: { tipo: KeywordType; titulo?: string }) {
@@ -62,7 +69,7 @@ export function KeywordsPanel({ tipo, titulo }: { tipo: KeywordType; titulo?: st
           onChange={(event) => setTermo(event.target.value)}
           className={`${inputClass} min-w-0 flex-1 py-1!`}
         />
-        <button type="submit" className={`${tipo === "exclusao" ? buttonSecondary : buttonDark} py-1!`}>
+        <button type="submit" className={`${tipo === "exclusao" || tipo === "empresa" ? buttonSecondary : buttonDark} py-1!`}>
           Adicionar
         </button>
       </form>

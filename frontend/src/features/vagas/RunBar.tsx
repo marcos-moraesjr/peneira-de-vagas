@@ -97,6 +97,11 @@ type RunStatusProps = {
   sequencia: string[];
 };
 
+function andamento(source: Run["fontes"][number]): string {
+  if (source.status !== "buscando" || source.progresso == null) return STATUS_TEXT[source.status] ?? source.status;
+  return `buscando termo ${source.termo_atual} de ${source.total_termos} · ${source.progresso}%`;
+}
+
 export function RunStatus({ latest, runs, sequencia }: RunStatusProps) {
   if (latest?.status !== "executando") return null;
   const posicao = estadosDaSequencia(sequencia, runs).indexOf("andamento");
@@ -110,9 +115,9 @@ export function RunStatus({ latest, runs, sequencia }: RunStatusProps) {
       )}
       <ul role="status" className="flex flex-wrap items-center gap-3 text-[13px] font-semibold text-grafite-500">
         {latest.fontes.map((source) => (
-          <li key={source.fonte} className={`flex items-center gap-2 border-l border-linha pl-3 ${STATUS_CLASS[source.status] ?? "text-grafite-500"}`}>
+          <li key={source.fonte} title={source.termo ?? undefined} className={`flex items-center gap-2 border-l border-linha pl-3 ${STATUS_CLASS[source.status] ?? "text-grafite-500"}`}>
             <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
-            {sourceLabel(source.fonte)}: {STATUS_TEXT[source.status] ?? source.status}
+            {`${sourceLabel(source.fonte)}: ${andamento(source)}`}
           </li>
         ))}
       </ul>

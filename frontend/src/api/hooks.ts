@@ -163,6 +163,7 @@ export type JobFilters = {
   todosConjuntos?: boolean;
   excluidas?: boolean;
   candidatadas?: boolean;
+  resgatadas?: boolean;
   ordenar?: string;
   direcao?: "asc" | "desc";
   maxDias?: number;
@@ -183,6 +184,7 @@ export function useJobs(filters: JobFilters, page: number, live = false) {
   if (filters.todosConjuntos) params.set("todos_conjuntos", "true");
   if (filters.excluidas) params.set("excluidas", "true");
   if (filters.candidatadas) params.set("candidatadas", "true");
+  if (filters.resgatadas) params.set("resgatadas", "true");
   if (filters.maxDias !== undefined) params.set("max_dias", String(filters.maxDias));
   if (filters.minPontos !== undefined) params.set("min_pontos", String(filters.minPontos));
   if (filters.ordenar) params.set("ordenar", filters.ordenar);
@@ -232,7 +234,7 @@ export function useSetCandidatada() {
 export function useMarkAllSeen() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (filters: { fonte?: string; q?: string; local?: string; max_dias?: number; min_pontos?: number; conjunto_id?: number; todos_conjuntos?: boolean }) =>
+    mutationFn: (filters: { fonte?: string; q?: string; local?: string; max_dias?: number; min_pontos?: number; conjunto_id?: number; todos_conjuntos?: boolean; resgatadas?: boolean }) =>
       apiSend<{ atualizadas: number }>("POST", "/api/jobs/mark-seen", filters),
     onSuccess: () => client.invalidateQueries({ queryKey: ["jobs"] }),
   });
@@ -241,7 +243,7 @@ export function useMarkAllSeen() {
 export function useRecalcularPontuacao() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => apiSend<{ atualizadas: number; total: number }>("POST", "/api/jobs/recalcular"),
+    mutationFn: () => apiSend<{ atualizadas: number; total: number; excluidas: number }>("POST", "/api/jobs/recalcular"),
     onSuccess: () => client.invalidateQueries({ queryKey: ["jobs"] }),
   });
 }

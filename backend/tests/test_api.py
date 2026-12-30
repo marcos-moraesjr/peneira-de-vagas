@@ -16,7 +16,8 @@ def test_iniciar_busca_devolve_202_e_resultado_por_fonte(client):
     run = client.get(f"/api/runs/{resposta.json()['id']}").json()
     assert run["status"] == "concluida"
     assert run["fontes"] == [
-        {"fonte": "stub", "status": "ok", "motivo": None, "detalhe": None, "lidas": 2, "aprovadas": 2, "novas": 2, "scanner_versao": ""}
+        {"fonte": "stub", "status": "ok", "motivo": None, "detalhe": None, "lidas": 2, "aprovadas": 2, "novas": 2, "scanner_versao": "",
+         "termo_atual": 1, "total_termos": 1, "termo": "Engenheiro Mecânico", "progresso": 100}
     ]
 
 
@@ -277,3 +278,10 @@ def test_vagas_excluidas_voltam_como_novas_na_proxima_busca(client):
     client.delete("/api/jobs")
     client.post("/api/runs")
     assert client.get("/api/jobs?visto=false").json()["total"] == 2
+
+
+def test_execucao_devolve_o_progresso_de_cada_fonte(client):
+    run_id = client.post("/api/runs").json()["id"]
+
+    for fonte in (client.get(f"/api/runs/{run_id}").json()["fontes"][0], client.get("/api/runs").json()[0]["fontes"][0]):
+        assert (fonte["termo"], fonte["progresso"]) == ("Engenheiro Mecânico", 100)

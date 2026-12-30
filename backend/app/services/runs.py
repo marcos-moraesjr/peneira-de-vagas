@@ -1,4 +1,5 @@
 """Consulta de execuções e seus resultados por fonte."""
+import json
 import sqlite3
 
 from ..errors import Conflict, NotFound
@@ -6,10 +7,30 @@ from ..errors import Conflict, NotFound
 
 def _with_sources(conn: sqlite3.Connection, run: sqlite3.Row) -> dict:
     fontes = conn.execute(
-        "SELECT fonte, status, motivo, detalhe, lidas, aprovadas, novas, scanner_versao FROM run_sources WHERE run_id=? ORDER BY rowid",
+        "SELECT fonte, status, motivo, detalhe, lidas, aprovadas, novas, scanner_versao, termo_pos, pagina_pos FROM run_sources WHERE run_id=? ORDER BY rowid",
         (run["id"],),
     ).fetchall()
     return {**dict(run), "fontes": [dict(f) for f in fontes]}
+
+
+def _progresso(fonte: dict, termos: list[str], max_paginas: int) -> dict:
+    """Termo atual e percentual da fonte; um termo que acaba antes do limite de páginas faz o percentual saltar."""
+    total = len(termos)
+    feitos = total if fonte["status"] == "ok" else min(fonte["termo_pos"], total)
+    atual = min(feitos, total - 1)
+    fracao = min(fonte["pagina_pos"], max_paginas) / max_paginas if feitos < total else 0
+    return {
+        "termo_atual": atual + 1, "total_termos": total, "termo": termos[atual],
+        "progresso": int((feitos + fracao) * 100 / total),
+    }
+
+
+def com_progresso(run: dict, max_paginas: int) -> dict:
+    """Execução sem termos gravados (anterior a eles ou ainda não iniciada) sai sem progresso."""
+    termos = json.loads(run.get("termos") or "[]")
+    if not termos:
+        return run
+    return {**run, "fontes": [{**fonte, **_progresso(fonte, termos, max_paginas)} for fonte in run["fontes"]]}
 
 
 def get_run(conn: sqlite3.Connection, run_id: int) -> dict:

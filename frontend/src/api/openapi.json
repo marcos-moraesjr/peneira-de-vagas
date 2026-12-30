@@ -493,6 +493,16 @@
               ],
               "title": "Min Pontos"
             }
+          },
+          {
+            "name": "resgatadas",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Resgatadas"
+            }
           }
         ],
         "responses": {
@@ -2730,6 +2740,10 @@
               }
             ],
             "title": "Candidatada Em"
+          },
+          "resgatada": {
+            "type": "boolean",
+            "title": "Resgatada"
           }
         },
         "type": "object",
@@ -2754,7 +2768,8 @@
           "excluida",
           "excluida_em",
           "candidatada",
-          "candidatada_em"
+          "candidatada_em",
+          "resgatada"
         ],
         "title": "JobOut"
       },
@@ -2955,6 +2970,11 @@
             "type": "boolean",
             "title": "Todos Conjuntos",
             "default": false
+          },
+          "resgatadas": {
+            "type": "boolean",
+            "title": "Resgatadas",
+            "default": false
           }
         },
         "type": "object",
@@ -3005,12 +3025,17 @@
           "total": {
             "type": "integer",
             "title": "Total"
+          },
+          "excluidas": {
+            "type": "integer",
+            "title": "Excluidas"
           }
         },
         "type": "object",
         "required": [
           "atualizadas",
-          "total"
+          "total",
+          "excluidas"
         ],
         "title": "RecalcularOut"
       },
@@ -3176,6 +3201,50 @@
           "scanner_versao": {
             "type": "string",
             "title": "Scanner Versao"
+          },
+          "termo_atual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termo Atual"
+          },
+          "total_termos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Termos"
+          },
+          "termo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termo"
+          },
+          "progresso": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progresso"
           }
         },
         "type": "object",

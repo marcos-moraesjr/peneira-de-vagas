@@ -82,7 +82,8 @@ class Coleta:
         self._descartar(triagem, parcial=False)
         self.contadores["aprovadas"] += len(triagem.aprovadas)
         self.contadores["novas"] += db.insert_new_jobs(
-            self._conn, triagem.aprovadas, triagem.pontos, self._run_id, self._agora, self._conjunto_id
+            self._conn, triagem.aprovadas, triagem.pontos, self._run_id, self._agora, self._conjunto_id,
+            triagem.resgatadas,
         )
 
     def _descartar(self, triagem: Triagem, *, parcial: bool) -> None:

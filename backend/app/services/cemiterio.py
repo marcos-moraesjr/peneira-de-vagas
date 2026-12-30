@@ -25,13 +25,18 @@ def registrar(
             (
                 conjunto_id, job.fonte, job.id, job.titulo, job.empresa, job.link, job.trecho, job.localidade,
                 job.modalidade, job.publicada_em, job.palavra_chave,
-                ", ".join(flt.matched_exclusions(job.titulo, job.trecho)),
+                ", ".join(_motivos(flt, job)),
                 flt.score(job.titulo, job.trecho), int(parcial), run_id, agora,
             )
             for job in jobs
         ],
     )
     conn.commit()
+
+
+def _motivos(flt: Filter, job: Job) -> list[str]:
+    empresas = [f"empresa: {nome}" for nome in flt.blocked_companies(job.empresa)]
+    return flt.matched_exclusions(job.titulo, job.trecho) + empresas
 
 
 _ORDENAVEIS = {

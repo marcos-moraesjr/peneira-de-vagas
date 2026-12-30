@@ -266,13 +266,30 @@ CREATE TABLE tempos_execucao (
 CREATE INDEX idx_tempos_execucao ON tempos_execucao (run_id, fonte);
 """
 
+# V23: `keywords` ganha o tipo `empresa` (nomes de empresa cujas vagas são descartadas). O CHECK exige recriar a tabela.
+_MIGRATION_V23 = """
+CREATE TABLE keywords_novo (
+    id INTEGER PRIMARY KEY,
+    termo TEXT NOT NULL,
+    termo_normalizado TEXT NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('busca', 'ranking', 'exclusao', 'empresa')),
+    criada_em TEXT NOT NULL,
+    conjunto_id INTEGER NOT NULL REFERENCES conjuntos(id) ON DELETE CASCADE,
+    UNIQUE (conjunto_id, termo_normalizado, tipo)
+);
+INSERT INTO keywords_novo (id, termo, termo_normalizado, tipo, criada_em, conjunto_id)
+    SELECT id, termo, termo_normalizado, tipo, criada_em, conjunto_id FROM keywords;
+DROP TABLE keywords;
+ALTER TABLE keywords_novo RENAME TO keywords;
+"""
+
 # Versão do esquema → script. Banco existente é copiado para backup_dir antes de qualquer migração.
 MIGRATIONS = {
     1: _SCHEMA_V1, 2: _MIGRATION_V2, 3: _MIGRATION_V3, 4: _MIGRATION_V4,
     5: _MIGRATION_V5, 6: _MIGRATION_V6, 7: _MIGRATION_V7, 8: _MIGRATION_V8, 9: _MIGRATION_V9,
     10: _MIGRATION_V10, 11: _MIGRATION_V11, 12: _MIGRATION_V12, 13: _MIGRATION_V13, 14: _MIGRATION_V14, 15: _MIGRATION_V15, 16: _MIGRATION_V16, 17: _MIGRATION_V17,
     18: _MIGRATION_V18, 19: _MIGRATION_V19, 20: _MIGRATION_V20, 21: _MIGRATION_V21,
-    22: _MIGRATION_V22,
+    22: _MIGRATION_V22, 23: _MIGRATION_V23,
 }
 SCHEMA_VERSION = max(MIGRATIONS)
 
@@ -436,17 +453,19 @@ def filter_unknown(conn: sqlite3.Connection, jobs: list[Job], conjunto_id: int) 
 
 
 def insert_new_jobs(
-    conn: sqlite3.Connection, jobs: list[Job], scores: dict[str, int], run_id: int, now: str, conjunto_id: int
+    conn: sqlite3.Connection, jobs: list[Job], scores: dict[str, int], run_id: int, now: str, conjunto_id: int,
+    resgatadas: set[str] = frozenset(),
 ) -> int:
     """Grava, no conjunto, só as vagas desconhecidas (fonte, id_da_vaga); devolve quantas eram novas."""
     inserted = 0
     for job in jobs:
         cursor = conn.execute(
-            "INSERT OR IGNORE INTO jobs (fonte, id_da_vaga, titulo, empresa, link, trecho, pontos, run_id, encontrada_em, localidade, publicada_em, modalidade, palavra_chave, conjunto_id) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO jobs (fonte, id_da_vaga, titulo, empresa, link, trecho, pontos, run_id, encontrada_em, localidade, publicada_em, modalidade, palavra_chave, conjunto_id, resgatada) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 job.fonte, job.id, job.titulo, job.empresa, job.link, job.trecho,
                 scores.get(job.id, 0), run_id, now, job.localidade, job.publicada_em, job.modalidade, job.palavra_chave, conjunto_id,
+                int(job.id in resgatadas),
             ),
         )
         inserted += cursor.rowcount

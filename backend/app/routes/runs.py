@@ -118,7 +118,8 @@ def list_runs(
     conn: sqlite3.Connection = Depends(get_conn),
     settings: Settings = Depends(get_settings),
 ) -> list[dict]:
-    return runs.list_runs(conn, limit or settings.api.runs_history_limit)
+    encontradas = runs.list_runs(conn, limit or settings.api.runs_history_limit)
+    return [runs.com_progresso(run, settings.limites.max_paginas_por_termo) for run in encontradas]
 
 
 @router.delete("/runs", response_model=RunsCleared)
@@ -136,11 +137,18 @@ def delete_run(run_id: int, conn: sqlite3.Connection = Depends(get_conn), settin
 
 
 @router.get("/runs/ativa", response_model=RunOut | None)
-def get_active_run(request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> dict | None:
+def get_active_run(
+    request: Request,
+    conn: sqlite3.Connection = Depends(get_conn),
+    settings: Settings = Depends(get_settings),
+) -> dict | None:
     """A busca em andamento, qualquer que seja o id; `null` sem nenhuma."""
-    return runs.active_run(conn, request.app.state.ocupacao.run_id)
+    run = runs.active_run(conn, request.app.state.ocupacao.run_id)
+    return run and runs.com_progresso(run, settings.limites.max_paginas_por_termo)
 
 
 @router.get("/runs/{run_id}", response_model=RunOut)
-def get_run(run_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
-    return runs.get_run(conn, run_id)
+def get_run(
+    run_id: int, conn: sqlite3.Connection = Depends(get_conn), settings: Settings = Depends(get_settings)
+) -> dict:
+    return runs.com_progresso(runs.get_run(conn, run_id), settings.limites.max_paginas_por_termo)

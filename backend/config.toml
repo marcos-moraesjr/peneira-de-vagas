@@ -64,7 +64,7 @@ trecho_max_chars = 5000
 aceitar_desconhecido = true   # vaga sem localidade/modalidade informada (ou só "Brasil", ou remota) passa pelo filtro de local e modalidade; false descarta
 
 [limites]
-max_paginas_por_termo = 5   # páginas de resultados abertas por palavra-chave em cada fonte (LinkedIn, Indeed e Gupy); mais páginas = mais tempo e mais risco de bloqueio
+max_paginas_por_termo = 10   # páginas de resultados abertas por palavra-chave em cada fonte (LinkedIn, Indeed e Gupy); mais páginas = mais tempo e mais risco de bloqueio
 dias_cache_descricao = 30   # vaga já lida no detalhe é reavaliada sem reabrir a página por este número de dias
 
 [ritmo]

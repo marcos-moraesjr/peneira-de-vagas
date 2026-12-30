@@ -57,7 +57,7 @@ def filtros_de_vaga(
 def _where(
     conjunto_id: int | None, visto: bool | None, fonte: str | None, q: str | None, corte: str | None = None,
     local: str | None = None, modalidade: str | None = None, excluidas: bool = False, candidatadas: bool = False,
-    min_pontos: int | None = None,
+    min_pontos: int | None = None, resgatadas: bool = False,
 ) -> tuple[str, list]:
     if modalidade and modalidade not in MODALIDADES:
         raise DomainError(f"modalidade={modalidade!r}: esperado um de {list(MODALIDADES)}")
@@ -66,6 +66,8 @@ def _where(
     params.append(int(excluidas))
     clauses.append("candidatada=?")  # idem para as candidaturas (categoria própria)
     params.append(int(candidatadas))
+    if resgatadas:  # só as que vieram do cemitério
+        clauses.append("resgatada=1")
     if visto is not None:
         clauses.append("visto=?")
         params.append(int(visto))
@@ -80,7 +82,7 @@ def _where(
 
 def _to_dict(row: sqlite3.Row) -> dict:
     cidade, estado = split_localidade(row["localidade"])
-    return {**dict(row), "cidade": cidade, "estado": estado, "visto": bool(row["visto"]), "excluida": bool(row["excluida"]), "candidatada": bool(row["candidatada"])}
+    return {**dict(row), "cidade": cidade, "estado": estado, "visto": bool(row["visto"]), "excluida": bool(row["excluida"]), "candidatada": bool(row["candidatada"]), "resgatada": bool(row["resgatada"])}
 
 
 MODALIDADES = ("remoto", "hibrido", "presencial")
@@ -121,11 +123,11 @@ def list_jobs(
     ordenar: str | None = None, direcao: str | None = None, corte: str | None = None,
     local: str | None = None, modalidade: str | None = None,
     conjunto_id: int | None = None, todos_conjuntos: bool = False, excluidas: bool = False, candidatadas: bool = False,
-    min_pontos: int | None = None,
+    min_pontos: int | None = None, resgatadas: bool = False,
 ) -> dict:
     """Vagas do conjunto pedido (padrão: o ativo); `todos_conjuntos` tira o filtro de conjunto."""
     order = "candidatada_em DESC, id DESC" if candidatadas and ordenar is None else _order_by(ordenar, direcao)  # candidaturas: a mais recente primeiro
-    where, params = _where(None if todos_conjuntos else resolve_conjunto(conn, conjunto_id), visto, fonte, q, corte, local, modalidade, excluidas, candidatadas, min_pontos)
+    where, params = _where(None if todos_conjuntos else resolve_conjunto(conn, conjunto_id), visto, fonte, q, corte, local, modalidade, excluidas, candidatadas, min_pontos, resgatadas)
     total = conn.execute(f"SELECT COUNT(*) FROM jobs{where}", params).fetchone()[0]
     rows = conn.execute(
         f"SELECT * FROM jobs{where} ORDER BY {order} LIMIT ? OFFSET ?",
@@ -178,24 +180,34 @@ def mark_seen(
     conn, fonte: str | None, q: str | None, corte: str | None = None,
     local: str | None = None, modalidade: str | None = None,
     conjunto_id: int | None = None, todos_conjuntos: bool = False, min_pontos: int | None = None,
+    resgatadas: bool = False,
 ) -> int:
     """Marca como vistas as ainda não vistas do conjunto pedido (padrão: o ativo; `todos_conjuntos`: de todos) que casam com os filtros."""
-    where, params = _where(None if todos_conjuntos else resolve_conjunto(conn, conjunto_id), False, fonte, q, corte, local, modalidade, min_pontos=min_pontos)
+    where, params = _where(None if todos_conjuntos else resolve_conjunto(conn, conjunto_id), False, fonte, q, corte, local, modalidade, min_pontos=min_pontos, resgatadas=resgatadas)
     cursor = conn.execute(f"UPDATE jobs SET visto=1{where}", params)
     conn.commit()
     return cursor.rowcount
 
 
-def recalcular_pontuacao(conn, settings) -> dict:
+def _de_empresa_excluida(rows: list, flt) -> list[int]:
+    """Ids das vagas ainda na lista cuja empresa foi excluída; candidaturas e já excluídas ficam como estão."""
+    return [
+        row["id"] for row in rows
+        if not row["excluida"] and not row["candidatada"] and flt.blocked_companies(row["empresa"])
+    ]
+
+
+def recalcular_pontuacao(conn, settings, agora: str) -> dict:
     """Reescreve `pontos` das vagas de todos os conjuntos, cada um com as palavras (busca + ranking + exclusões) do próprio
-    conjunto e os pesos atuais, sobre o título e o trecho gravados. Só muda a pontuação: nenhuma vaga é apagada nem
-    reprovada; recusa durante uma execução."""
+    conjunto e os pesos atuais, sobre o título e o trecho gravados. Vagas de empresa excluída vão para Excluídas (menos as
+    candidaturas); nenhuma é apagada. Recusa durante uma execução."""
     runs.ensure_idle(conn)
-    mudaram, total = [], 0
+    mudaram, barradas, total = [], [], 0
     for conjunto in conn.execute("SELECT id FROM conjuntos").fetchall():
         _, flt = build_filter(conn, settings, conjunto["id"])
-        rows = conn.execute("SELECT id, titulo, trecho, pontos, resgatada FROM jobs WHERE conjunto_id=?", (conjunto["id"],)).fetchall()
+        rows = conn.execute("SELECT id, titulo, empresa, trecho, pontos, resgatada, excluida, candidatada FROM jobs WHERE conjunto_id=?", (conjunto["id"],)).fetchall()
         total += len(rows)
+        barradas += _de_empresa_excluida(rows, flt)
         for row in rows:
             # resgatada tem palavra de exclusão por definição: pontua ignorando-a
             avaliar = flt.score if row["resgatada"] else lambda t, c: flt.evaluate(t, c).score
@@ -204,5 +216,6 @@ def recalcular_pontuacao(conn, settings) -> dict:
                 mudaram.append((novo, row["id"]))
         cemiterio.recalcular(conn, flt, conjunto["id"])
     conn.executemany("UPDATE jobs SET pontos=? WHERE id=?", mudaram)
+    conn.executemany("UPDATE jobs SET excluida=1, excluida_em=? WHERE id=?", [(agora, job_id) for job_id in barradas])
     conn.commit()
-    return {"atualizadas": len(mudaram), "total": total}
+    return {"atualizadas": len(mudaram), "total": total, "excluidas": len(barradas)}

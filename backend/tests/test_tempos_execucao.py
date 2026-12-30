@@ -49,4 +49,4 @@ def test_tempos_sao_gravados_a_cada_vaga_para_acompanhar_a_execucao(conn, settin
 
 def test_migracao_22_so_cria_a_tabela_de_tempos(conn):
     assert db.MIGRATIONS[22].strip().startswith("CREATE TABLE tempos_execucao")
-    assert db.SCHEMA_VERSION == 22
+    assert db.SCHEMA_VERSION == 23

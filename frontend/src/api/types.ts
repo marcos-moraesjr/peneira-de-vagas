@@ -11,8 +11,8 @@ export type Conjunto = Schemas["ConjuntoOut"];
 export type Config = Schemas["ConfigOut"];
 export type Health = Schemas["HealthOut"];
 
-export type KeywordType = "busca" | "ranking" | "exclusao";
-export type SeenFilter = "novas" | "todas" | "excluidas" | "candidatadas";
+export type KeywordType = "busca" | "ranking" | "exclusao" | "empresa";
+export type SeenFilter = "novas" | "todas" | "excluidas" | "candidatadas" | "resgatadas";
 export type Scanner = Schemas["ScannerOut"];
 export type Atualizacao = Schemas["AtualizacaoOut"];
 export type Logs = Schemas["LogsOut"];

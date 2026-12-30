@@ -32,6 +32,15 @@ describe("execução ativa", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/api/runs/3/cancel")).toBe(true));
   });
 
+  it("mostra em cada fonte o termo atual e o percentual concluído", async () => {
+    const fonte = makeSource("linkedin", { status: "buscando", termo_atual: 3, total_termos: 4, termo: "Analista de Projetos", progresso: 68 });
+    const run = makeRun(3, "executando", [fonte], "Mecânica");
+    setup({ "GET /api/runs": [run], "GET /api/runs/ativa": run });
+
+    const item = await screen.findByText("LinkedIn: buscando termo 3 de 4 · 68%");
+    expect(item).toHaveAttribute("title", "Analista de Projetos");
+  });
+
   it("quando a busca termina, recarrega o histórico e libera Buscar", async () => {
     let consultas = 0;
     let acabou = false;

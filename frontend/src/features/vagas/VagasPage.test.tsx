@@ -17,7 +17,7 @@ describe("VagasPage", () => {
     const user = userEvent.setup();
     const { calls } = setup({ jobs: [makeJob(1)] });
     await screen.findByRole("link", { name: "Engenheiro Mecânico 1" });
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Todas", "Não lidas", "Candidaturas", "Excluídas"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Todas", "Não lidas", "Do cemitério", "Candidaturas","Excluídas"]);
     expect(screen.getByRole("tab", { name: "Todas" })).toHaveAttribute("aria-selected", "true");
     expect(calls.some((c) => c.path.startsWith("/api/jobs") && c.path.includes("visto"))).toBe(false);
     await user.click(screen.getByRole("tab", { name: "Não lidas" }));

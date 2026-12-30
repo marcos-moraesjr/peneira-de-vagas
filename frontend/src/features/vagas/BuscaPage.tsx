@@ -12,7 +12,10 @@ export function BuscaPage() {
         </div>
         <KeywordsPanel tipo="ranking" />
       </div>
-      <KeywordsPanel tipo="exclusao" />
+      <div className="grid items-start gap-2 md:grid-cols-2">
+        <KeywordsPanel tipo="exclusao" />
+        <KeywordsPanel tipo="empresa" />
+      </div>
     </div>
   );
 }

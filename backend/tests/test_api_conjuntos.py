@@ -79,7 +79,7 @@ def test_recalcular_pontuacao_usa_as_palavras_atuais_e_nao_apaga_vagas(settings)
         resposta = client.post("/api/jobs/recalcular")
         depois = {v["id_da_vaga"]: v["pontos"] for v in client.get("/api/jobs").json()["items"]}
     assert resposta.status_code == 200
-    assert resposta.json() == {"atualizadas": 1, "total": 2}
+    assert resposta.json() == {"atualizadas": 1, "total": 2, "excluidas": 0}
     assert depois["1"] == antes["1"] + settings.filtro.peso_titulo
     assert depois["2"] == antes["2"]
 
@@ -109,7 +109,7 @@ def test_recalcular_pontuacao_vale_para_todos_os_conjuntos_cada_um_com_as_suas_p
         client.post(f"/api/conjuntos/{ativo_a}/ativar")
         resposta = client.post("/api/jobs/recalcular")
         pontos_b = [v["pontos"] for v in client.get(f"/api/jobs?conjunto_id={b}").json()["items"]]
-    assert resposta.json() == {"atualizadas": 1, "total": 3}
+    assert resposta.json() == {"atualizadas": 1, "total": 3, "excluidas": 0}
     assert pontos_b == [3 + settings.filtro.peso_titulo]
 
 

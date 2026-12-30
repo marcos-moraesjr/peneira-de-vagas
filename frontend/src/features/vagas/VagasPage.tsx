@@ -19,6 +19,7 @@ import { JobsList, type Sort, type SortColumn } from "./JobsList";
 const TABS: { id: SeenFilter; label: string }[] = [
   { id: "todas", label: "Todas" },
   { id: "novas", label: "Não lidas" },
+  { id: "resgatadas", label: "Do cemitério" },
   { id: "candidatadas", label: "Candidaturas" },
   { id: "excluidas", label: "Excluídas" },
 ];
@@ -81,7 +82,7 @@ export function VagasPage() {
   const cancelRun = useCancelRun();
   const sequencia = useSequencia().data ?? [];
   const saveSequencia = useSaveSequencia();
-  const jobs = useJobs({ visto: seen === "novas" ? false : undefined, fonte, q, local, conjuntoId, todosConjuntos, excluidas: seen === "excluidas", candidatadas: seen === "candidatadas", ordenar: sort?.column, direcao: sort?.direction, maxDias: maxDiasValue, minPontos: minPontosValue }, page, latest?.status === "executando");
+  const jobs = useJobs({ visto: seen === "novas" ? false : undefined, fonte, q, local, conjuntoId, todosConjuntos, excluidas: seen === "excluidas", candidatadas: seen === "candidatadas", resgatadas: seen === "resgatadas", ordenar: sort?.column, direcao: sort?.direction, maxDias: maxDiasValue, minPontos: minPontosValue }, page, latest?.status === "executando");
   const setSeenMutation = useSetSeen();
   const setExcluida = useSetExcluida();
   const setCandidatada = useSetCandidatada();
@@ -108,7 +109,7 @@ export function VagasPage() {
 
   function markAllSeen() {
     if (window.confirm("Marcar todas as vagas filtradas como vistas?")) {
-      markAll.mutate({ fonte: fonte || undefined, q: q || undefined, local: local || undefined, max_dias: maxDiasValue, min_pontos: minPontosValue, conjunto_id: conjuntoId, ...(todosConjuntos ? { todos_conjuntos: true } : {}) });
+      markAll.mutate({ fonte: fonte || undefined, q: q || undefined, local: local || undefined, max_dias: maxDiasValue, min_pontos: minPontosValue, conjunto_id: conjuntoId, ...(todosConjuntos ? { todos_conjuntos: true } : {}), ...(seen === "resgatadas" ? { resgatadas: true } : {}) });
     }
   }
 
@@ -167,6 +168,7 @@ export function VagasPage() {
         {recalcular.isSuccess && (
           <p role="status" className="text-xs font-semibold text-sinal-fg">
             {recalcular.data.atualizadas} de {recalcular.data.total} vagas tiveram a pontuação atualizada.
+            {recalcular.data.excluidas > 0 && ` ${recalcular.data.excluidas} de empresa excluída movida para Excluídas.`}
           </p>
         )}
       </div>
@@ -193,7 +195,7 @@ export function VagasPage() {
             type="button"
             className={buttonSecondary}
             disabled={recalcular.isPending}
-            title="Reaplica os pesos atuais e as palavras-chave de cada conjunto às vagas já encontradas. Só muda a pontuação: nenhuma vaga é apagada."
+            title="Reaplica os pesos atuais e as palavras-chave de cada conjunto às vagas já encontradas. Vagas de empresas excluídas vão para Excluídas; nenhuma é apagada."
             onClick={() => recalcular.mutate()}
           >
             Recalcular pontuação

@@ -44,6 +44,19 @@ describe("VagasPage — vagas candidatadas", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/api/jobs/1")?.body).toEqual({ candidatada: false }));
   });
 
+  it("a aba Do cemitério pede resgatadas=true e marcar como vistas respeita o filtro", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    const { calls } = setup({ jobs: [makeJob(1, { resgatada: true })] });
+    await user.click(await screen.findByRole("tab", { name: "Do cemitério" }));
+    await waitFor(() => {
+      const last = [...calls].reverse().find((c) => c.path.startsWith("/api/jobs?"));
+      expect(last?.path).toContain("resgatadas=true");
+    });
+    await user.click(screen.getByRole("button", { name: "Marcar todas como vistas" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/jobs/mark-seen")?.body).toMatchObject({ resgatadas: true }));
+  });
+
   it("na aba Candidaturas não há botão de excluir", async () => {
     const user = userEvent.setup();
     setup({ jobs: [makeJob(1, { candidatada: true })] });
@@ -138,12 +151,12 @@ describe("VagasPage — botão Buscar condicionado ao navegador e às fontes", (
 describe("VagasPage — recalcular pontuação", () => {
   it("o botão fica ao lado de marcar/excluir, recalcula e informa quantas vagas mudaram", async () => {
     const user = userEvent.setup();
-    const { calls } = setup({ jobs: [makeJob(1)], extra: { "POST /api/jobs/recalcular": { atualizadas: 2, total: 5 } } });
+    const { calls } = setup({ jobs: [makeJob(1)], extra: { "POST /api/jobs/recalcular": { atualizadas: 2, total: 5, excluidas: 1 } } });
     const botao = await screen.findByRole("button", { name: "Recalcular pontuação" });
     expect(botao.parentElement).toContainElement(screen.getByRole("button", { name: "Marcar todas como vistas" }));
     expect(botao.parentElement).toContainElement(screen.getByRole("button", { name: "Excluir todas as vagas" }));
     await user.click(botao);
-    expect(await screen.findByText("2 de 5 vagas tiveram a pontuação atualizada.")).toBeInTheDocument();
+    expect(await screen.findByText("2 de 5 vagas tiveram a pontuação atualizada. 1 de empresa excluída movida para Excluídas.")).toBeInTheDocument();
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/jobs/recalcular")).toBe(true);
   });
 });

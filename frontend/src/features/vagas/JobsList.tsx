@@ -56,7 +56,7 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
         </thead>
         <tbody className="divide-y divide-linha-2">
           {jobs.map((job) => (
-            <tr key={job.id} className={`text-[13px] ${job.visto ? "text-grafite-500" : "bg-sinal-ponto/10 text-grafite-700"}`}>
+            <tr key={job.id} className={`text-[13px] ${job.visto ? "text-grafite-500" : `${job.resgatada ? "bg-resgate/10" : "bg-sinal-ponto/10"} text-grafite-700`}`}>
               <td className={`${cell} text-center`}>
                 {!job.candidatada && (
                   <button
@@ -84,7 +84,11 @@ export function JobsList({ jobs, onSeen, onExcluir, onCandidatar, sort, onSort }
               <td className={cell}>
                 <div className="flex items-center gap-2">
                   {!job.visto && (
-                    <span role="img" aria-label="Vaga nova" className="h-2 w-2 shrink-0 rounded-full bg-sinal-ponto" />
+                    <span
+                      role="img"
+                      aria-label={job.resgatada ? "Vaga nova vinda do cemitério" : "Vaga nova"}
+                      className={`h-2 w-2 shrink-0 rounded-full ${job.resgatada ? "bg-resgate" : "bg-sinal-ponto"}`}
+                    />
                   )}
                   <a
                     href={job.link}

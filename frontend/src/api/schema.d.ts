@@ -868,6 +868,8 @@ export interface components {
             candidatada: boolean;
             /** Candidatada Em */
             candidatada_em: string | null;
+            /** Resgatada */
+            resgatada: boolean;
         };
         /** JobsCleared */
         JobsCleared: {
@@ -932,6 +934,11 @@ export interface components {
              * @default false
              */
             todos_conjuntos: boolean;
+            /**
+             * Resgatadas
+             * @default false
+             */
+            resgatadas: boolean;
         };
         /** MarkSeenOut */
         MarkSeenOut: {
@@ -953,6 +960,8 @@ export interface components {
             atualizadas: number;
             /** Total */
             total: number;
+            /** Excluidas */
+            excluidas: number;
         };
         /** RunIn */
         RunIn: {
@@ -1000,6 +1009,14 @@ export interface components {
             novas: number;
             /** Scanner Versao */
             scanner_versao: string;
+            /** Termo Atual */
+            termo_atual?: number | null;
+            /** Total Termos */
+            total_termos?: number | null;
+            /** Termo */
+            termo?: string | null;
+            /** Progresso */
+            progresso?: number | null;
         };
         /** RunStarted */
         RunStarted: {
@@ -1341,6 +1358,7 @@ export interface operations {
                 excluidas?: boolean;
                 candidatadas?: boolean;
                 min_pontos?: number | null;
+                resgatadas?: boolean;
             };
             header?: never;
             path?: never;

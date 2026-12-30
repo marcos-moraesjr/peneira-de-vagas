@@ -5,7 +5,7 @@ import { KeywordsPanel } from "./KeywordsPanel";
 
 type Kw = { id: number; termo: string; tipo: string; criada_em: string };
 
-function setup(initial: Kw[] = [], overrides: Record<string, unknown> = {}, tipo: "busca" | "ranking" = "busca") {
+function setup(initial: Kw[] = [], overrides: Record<string, unknown> = {}, tipo: "busca" | "ranking" | "empresa" = "busca") {
   let items = [...initial];
   const api = mockApi({
     "GET /api/config": CONFIG,
@@ -89,5 +89,14 @@ describe("KeywordsPanel", () => {
     setup([padrao]);
     await user.click(await screen.findByRole("button", { name: "Remover Engenheiro Mecânico" }));
     await waitFor(() => expect(screen.queryByText("Engenheiro Mecânico")).not.toBeInTheDocument());
+  });
+});
+
+describe("KeywordsPanel — empresas excluídas", () => {
+  it("adiciona uma empresa com tipo empresa", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup([], {}, "empresa");
+    await user.type(await screen.findByLabelText("Nova empresa excluída"), "Elgin{Enter}");
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ termo: "Elgin", tipo: "empresa" }));
   });
 });

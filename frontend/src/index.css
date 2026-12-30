@@ -13,6 +13,7 @@
 
   --pn-sinal: oklch(0.72 0.17 150);
   --pn-sinal-ponto: oklch(0.65 0.17 150);
+  --pn-resgate: oklch(0.68 0.18 55);
   --pn-sinal-bg: oklch(0.96 0.04 150);
   --pn-sinal-fg: oklch(0.42 0.12 150);
   --pn-falha: oklch(0.62 0.17 45);
@@ -86,6 +87,7 @@
   --color-painel: var(--pn-branco);
   --color-sinal: var(--pn-sinal);
   --color-sinal-ponto: var(--pn-sinal-ponto);
+  --color-resgate: var(--pn-resgate);
   --color-sinal-bg: var(--pn-sinal-bg);
   --color-sinal-fg: var(--pn-sinal-fg);
   --color-falha: var(--pn-falha);
